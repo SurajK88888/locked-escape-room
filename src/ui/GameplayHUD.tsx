@@ -45,6 +45,7 @@ interface GameplayHUDProps {
   onToggleMute: () => void;
   onToggleHudCollapsed: () => void;
   onCycleHint: () => void;
+  onSelectHintLevel: (level: 1 | 2 | 3) => void;
   onDismissHint: () => void;
   onIncrementWheel: (wheelIndex: number, delta: number) => void;
   onConfirmCombination: () => void;
@@ -79,6 +80,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
   onToggleMute,
   onToggleHudCollapsed,
   onCycleHint,
+  onSelectHintLevel,
   onDismissHint,
   onIncrementWheel,
   onConfirmCombination,
@@ -263,10 +265,10 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
         )}
 
         {hintText && (
-          <div className="pointer-events-auto max-w-lg bg-[#181411]/96 border border-[#D4AF37] rounded-lg p-3.5 text-left shadow-xl">
-            <div className="flex items-center justify-between gap-4 mb-1">
+          <div className="pointer-events-auto max-w-lg w-full bg-[#181411]/96 border border-[#D4AF37] rounded-lg p-3.5 text-left shadow-xl">
+            <div className="flex items-center justify-between gap-3 mb-2">
               <span className="text-xs font-semibold text-[#D4AF37]">
-                {activeStageHint.stageName} — Hint {snapshot.activeHintLevel}/3
+                {activeStageHint.stageName} — Progressive Hint ({snapshot.activeHintLevel}/3)
               </span>
               <button
                 type="button"
@@ -276,9 +278,45 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
                 Dismiss
               </button>
             </div>
-            <p className="text-xs sm:text-sm text-[#F3EDE2] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#F3EDE2] leading-relaxed mb-3">
               {hintText}
             </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { level: 1, label: '1: Area' },
+                    { level: 2, label: '2: Clue' },
+                    { level: 3, label: '3: Solution' },
+                  ] as const
+                ).map(({ level, label }) => {
+                  const isActive = snapshot.activeHintLevel === level;
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => onSelectHintLevel(level)}
+                      className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer border ${
+                        isActive
+                          ? 'bg-[#D4AF37] text-[#12100E] border-[#D4AF37] font-bold'
+                          : 'bg-[#12100E] text-[#A89F91] border-[#D4AF37]/30 hover:text-[#F3EDE2] hover:border-[#D4AF37]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {snapshot.activeHintLevel < 3 && (
+                <button
+                  type="button"
+                  onClick={onCycleHint}
+                  className="text-xs font-semibold text-[#D4AF37] hover:underline cursor-pointer"
+                >
+                  Next Hint →
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

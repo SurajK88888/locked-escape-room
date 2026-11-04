@@ -52,6 +52,7 @@ export default function App() {
           <TitleScreenModal
             snapshot={snapshot}
             hasSavedProgress={gm.hasSavedProgress()}
+            savedSummary={gm.getSavedProgressSummary()}
             onStartNewGame={() => gm.startNewGame()}
             onContinueGame={() => gm.continueSavedGame()}
             onToggleMute={() => gm.toggleMute()}
@@ -73,6 +74,7 @@ export default function App() {
             onToggleMute={() => gm.toggleMute()}
             onToggleHudCollapsed={() => gm.toggleHudCollapsed()}
             onCycleHint={() => gm.cycleProgressiveHint()}
+            onSelectHintLevel={(lvl) => gm.selectHintLevel(lvl)}
             onDismissHint={() => gm.dismissHint()}
             onIncrementWheel={(idx, delta) =>
               gm.incrementCombinationWheel(idx, delta)

@@ -66,14 +66,26 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         {/* Telemetry Summary Row */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
           <div className="p-3 rounded-lg bg-[#12100E] border border-white/10 text-center">
             <div className="flex items-center justify-center gap-1.5 text-xs text-[#A89F91] mb-1">
               <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Time</span>
+              <span>Escape Time</span>
             </div>
             <div className="text-lg font-mono font-bold tabular-nums text-[#F3EDE2]">
               {formatDuration(snapshot.elapsedSeconds)}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-[#12100E] border border-white/10 text-center">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-[#A89F91] mb-1">
+              <Award className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Best Time</span>
+            </div>
+            <div className="text-lg font-mono font-bold tabular-nums text-[#D4AF37]">
+              {snapshot.bestTimeSeconds !== null
+                ? formatDuration(snapshot.bestTimeSeconds)
+                : formatDuration(snapshot.elapsedSeconds)}
             </div>
           </div>
 
@@ -92,7 +104,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5 text-[#D4AF37]" />
               <span>Puzzles</span>
             </div>
-            <div className="text-lg font-mono font-bold tabular-nums text-[#D4AF37]">
+            <div className="text-lg font-mono font-bold tabular-nums text-[#4ADE80]">
               {snapshot.completedPuzzleIds.length}/4
             </div>
           </div>

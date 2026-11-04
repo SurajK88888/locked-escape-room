@@ -90,7 +90,9 @@ export interface SaveDataV1 {
   mechanicalSolved: boolean;
   exitDoorUnlocked: boolean;
   hintsUsedCount: number;
+  unlockedHintKeys?: string[];
   elapsedSeconds: number;
+  bestTimeSeconds?: number | null;
   lastSavedAt: string;
 }
 
@@ -117,8 +119,10 @@ export interface GameStateSnapshot {
   mechanicalSolved: boolean;
   exitDoorUnlocked: boolean;
   hintsUsedCount: number;
+  unlockedHintKeys: string[];
   activeHintLevel: 0 | 1 | 2 | 3;
   elapsedSeconds: number;
+  bestTimeSeconds: number | null;
   audioMuted: boolean;
   audioVolume: number;
   hudCollapsed: boolean;

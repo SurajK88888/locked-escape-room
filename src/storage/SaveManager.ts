@@ -2,6 +2,7 @@ import { BookshelfSymbolId, PuzzleId, SaveDataV1 } from '../core/types';
 import { YouTubePlayablesAdapter } from '../platform/YouTubePlayablesAdapter';
 
 const LOCAL_STORAGE_KEY = 'locked_escape_room_save_v1';
+const BEST_TIME_STORAGE_KEY = 'locked_escape_room_best_time_v1';
 
 export class SaveManager {
   private platformAdapter: YouTubePlayablesAdapter;
@@ -30,7 +31,9 @@ export class SaveManager {
       mechanicalSolved: false,
       exitDoorUnlocked: false,
       hintsUsedCount: 0,
+      unlockedHintKeys: [],
       elapsedSeconds: 0,
+      bestTimeSeconds: this.loadBestTimeSync(),
       lastSavedAt: new Date().toISOString(),
     };
   }
@@ -68,6 +71,18 @@ export class SaveManager {
           ]
         : [135, 225, 45];
 
+    const unlockedHintKeys = Array.isArray(candidate.unlockedHintKeys)
+      ? candidate.unlockedHintKeys.filter(
+          (k): k is string => typeof k === 'string',
+        )
+      : [];
+
+    const bestTimeSeconds =
+      typeof candidate.bestTimeSeconds === 'number' &&
+      candidate.bestTimeSeconds > 0
+        ? candidate.bestTimeSeconds
+        : this.loadBestTimeSync();
+
     return {
       schemaVersion: 1,
       currentLevelId: candidate.currentLevelId,
@@ -104,7 +119,9 @@ export class SaveManager {
       mechanicalSolved: Boolean(candidate.mechanicalSolved),
       exitDoorUnlocked: Boolean(candidate.exitDoorUnlocked),
       hintsUsedCount: Number(candidate.hintsUsedCount) || 0,
+      unlockedHintKeys,
       elapsedSeconds: Number(candidate.elapsedSeconds) || 0,
+      bestTimeSeconds,
       lastSavedAt:
         typeof candidate.lastSavedAt === 'string'
           ? candidate.lastSavedAt
@@ -120,14 +137,13 @@ export class SaveManager {
     const serialized = JSON.stringify(payload);
     if (serialized.length > 512 * 1024) return;
 
-    const savedToCloud = await this.platformAdapter.saveCloudData(serialized);
-    if (!savedToCloud) {
-      try {
-        window.localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
-      } catch {
-        // Ignore storage quota / privacy mode errors
-      }
+    try {
+      window.localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
+    } catch {
+      // Ignore storage quota / privacy mode errors
     }
+
+    await this.platformAdapter.saveCloudData(serialized);
   }
 
   public loadLocalSync(): SaveDataV1 | null {
@@ -138,6 +154,51 @@ export class SaveManager {
     } catch {
       return null;
     }
+  }
+
+  public async loadCloudAsync(): Promise<SaveDataV1 | null> {
+    try {
+      const cloudRaw = await this.platformAdapter.loadCloudData();
+      if (!cloudRaw) return null;
+      const validated = this.validateSaveData(JSON.parse(cloudRaw));
+      if (validated) {
+        try {
+          window.localStorage.setItem(
+            LOCAL_STORAGE_KEY,
+            JSON.stringify(validated),
+          );
+        } catch {
+          // Ignore
+        }
+      }
+      return validated;
+    } catch {
+      return null;
+    }
+  }
+
+  public loadBestTimeSync(): number | null {
+    try {
+      const raw = window.localStorage.getItem(BEST_TIME_STORAGE_KEY);
+      if (!raw) return null;
+      const num = Number(raw);
+      return Number.isFinite(num) && num > 0 ? num : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public recordBestTime(elapsedSeconds: number): number {
+    const safeElapsed = Math.max(1, Math.round(elapsedSeconds));
+    const currentBest = this.loadBestTimeSync();
+    const nextBest =
+      currentBest === null ? safeElapsed : Math.min(currentBest, safeElapsed);
+    try {
+      window.localStorage.setItem(BEST_TIME_STORAGE_KEY, String(nextBest));
+    } catch {
+      // Ignore
+    }
+    return nextBest;
   }
 
   public clearSave(): void {

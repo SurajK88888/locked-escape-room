@@ -59,8 +59,10 @@ export class GameManager {
     mechanicalSolved: false,
     exitDoorUnlocked: false,
     hintsUsedCount: 0,
+    unlockedHintKeys: [],
     activeHintLevel: 0,
     elapsedSeconds: 0,
+    bestTimeSeconds: null,
     audioMuted: false,
     audioVolume: 0.75,
     hudCollapsed: false,
@@ -94,11 +96,26 @@ export class GameManager {
 
     this.saveManager = new SaveManager(this.platformAdapter);
     this.state.platformMode = this.platformAdapter.getPlatformMode();
+    this.state.bestTimeSeconds = this.saveManager.loadBestTimeSync();
 
     const existingSave = this.saveManager.loadLocalSync();
     if (existingSave) {
       this.hasSavedGameData = true;
+      if (existingSave.bestTimeSeconds) {
+        this.state.bestTimeSeconds = existingSave.bestTimeSeconds;
+      }
     }
+
+    void this.saveManager.loadCloudAsync().then((cloudSave) => {
+      if (cloudSave) {
+        this.hasSavedGameData = true;
+        if (cloudSave.bestTimeSeconds) {
+          this.updateState({ bestTimeSeconds: cloudSave.bestTimeSeconds });
+        } else {
+          this.emit();
+        }
+      }
+    });
   }
 
   public mountScene(container: HTMLElement): void {
@@ -133,11 +150,29 @@ export class GameManager {
           // If an inventory item is selected and the player taps the currently inspected object, try using the item
           if (
             this.state.phase === 'inspecting' &&
-            this.state.selectedObjectId === objectId &&
-            this.state.selectedInventoryItemId
+            this.state.selectedObjectId === objectId
           ) {
-            this.useSelectedInventoryItemOnObject(objectId);
-            return;
+            if (this.state.selectedInventoryItemId) {
+              this.useSelectedInventoryItemOnObject(objectId);
+              return;
+            }
+            if (
+              objectId === 'exit_door' &&
+              !this.state.exitDoorUnlocked &&
+              this.state.inventoryItemIds.includes('final_exit_key')
+            ) {
+              this.unlockExitDoor();
+              return;
+            }
+            if (
+              objectId === 'small_cabinet' &&
+              !this.state.cabinetUnlocked &&
+              this.state.inventoryItemIds.includes('small_brass_key')
+            ) {
+              this.selectInventoryItem('small_brass_key');
+              this.useSelectedInventoryItemOnObject('small_cabinet');
+              return;
+            }
           }
           this.inspectObject(objectId);
         },
@@ -195,6 +230,11 @@ export class GameManager {
     return this.hasSavedGameData;
   }
 
+  public getSavedProgressSummary(): SaveDataV1 | null {
+    if (!this.hasSavedGameData) return null;
+    return this.saveManager.loadLocalSync();
+  }
+
   public startNewGame(): void {
     if (this.victoryTimeoutId) {
       clearTimeout(this.victoryTimeoutId);
@@ -229,8 +269,10 @@ export class GameManager {
       mechanicalSolved: false,
       exitDoorUnlocked: false,
       hintsUsedCount: 0,
+      unlockedHintKeys: [],
       activeHintLevel: 0,
       elapsedSeconds: 0,
+      bestTimeSeconds: this.saveManager.loadBestTimeSync(),
       puzzleFeedback: null,
       statusMessage:
         'Investigate the room. Every object hides a discoverable clue.',
@@ -271,7 +313,10 @@ export class GameManager {
       mechanicalSolved: saved.mechanicalSolved,
       exitDoorUnlocked: saved.exitDoorUnlocked,
       hintsUsedCount: saved.hintsUsedCount,
+      unlockedHintKeys: saved.unlockedHintKeys ?? [],
       elapsedSeconds: saved.elapsedSeconds,
+      bestTimeSeconds:
+        saved.bestTimeSeconds ?? this.saveManager.loadBestTimeSync(),
       puzzleFeedback: null,
       statusMessage: 'Saved investigation progress restored.',
     });
@@ -694,6 +739,12 @@ export class GameManager {
       mechanicalAngles: nextAngles,
       puzzleFeedback: null,
     });
+
+    if (this.puzzleManager.validateMechanicalAlignment(nextAngles)) {
+      this.confirmMechanicalAlignment();
+      return;
+    }
+
     this.persistCheckpoint();
   }
 
@@ -769,10 +820,13 @@ export class GameManager {
       ]),
     );
 
+    const nextBest = this.saveManager.recordBestTime(this.state.elapsedSeconds);
+
     this.updateState({
       exitDoorUnlocked: true,
       selectedInventoryItemId: null,
       completedPuzzleIds: completed,
+      bestTimeSeconds: nextBest,
       puzzleFeedback: {
         type: 'success',
         message:
@@ -811,25 +865,49 @@ export class GameManager {
     return this.puzzleManager.getActiveStageHint(this.state);
   }
 
-  public cycleProgressiveHint(): void {
+  public selectHintLevel(level: 1 | 2 | 3): void {
     this.audioManager.playSelectSound();
-    const nextLevel = ((this.state.activeHintLevel + 1) % 4) as 0 | 1 | 2 | 3;
-    const nextCount =
-      nextLevel > 0 ? this.state.hintsUsedCount + 1 : this.state.hintsUsedCount;
+    const activeHint = this.getActiveHint();
+    const hintKey = `${activeHint.puzzleId}_L${level}`;
+    const unlockedSet = new Set(this.state.unlockedHintKeys);
+    let nextCount = this.state.hintsUsedCount;
+    if (!unlockedSet.has(hintKey)) {
+      unlockedSet.add(hintKey);
+      nextCount += 1;
+    }
 
     this.updateState({
-      activeHintLevel: nextLevel,
+      activeHintLevel: level,
+      unlockedHintKeys: Array.from(unlockedSet),
       hintsUsedCount: nextCount,
     });
     this.persistCheckpoint();
   }
 
+  public cycleProgressiveHint(): void {
+    const nextLevel = ((this.state.activeHintLevel + 1) % 4) as 0 | 1 | 2 | 3;
+    if (nextLevel === 0) {
+      this.audioManager.playBackSound();
+      this.updateState({ activeHintLevel: 0 });
+      return;
+    }
+    this.selectHintLevel(nextLevel);
+  }
+
   public dismissHint(): void {
+    this.audioManager.playBackSound();
     this.updateState({ activeHintLevel: 0 });
   }
 
   public setPhase(phase: GameLifecyclePhase): void {
     if (phase === 'title') {
+      if (
+        this.state.phase === 'playing' ||
+        this.state.phase === 'inspecting' ||
+        this.state.phase === 'paused'
+      ) {
+        this.persistCheckpoint();
+      }
       this.sceneManager?.cameraManager.transitionToTitle();
       this.updateState({
         phase: 'title',
@@ -844,6 +922,7 @@ export class GameManager {
   public togglePause(): void {
     if (this.state.phase === 'playing' || this.state.phase === 'inspecting') {
       this.audioManager.playSelectSound();
+      this.persistCheckpoint();
       this.updateState({ phase: 'paused' });
     } else if (this.state.phase === 'paused') {
       this.audioManager.playBackSound();
@@ -930,7 +1009,9 @@ export class GameManager {
       mechanicalSolved: this.state.mechanicalSolved,
       exitDoorUnlocked: this.state.exitDoorUnlocked,
       hintsUsedCount: this.state.hintsUsedCount,
+      unlockedHintKeys: this.state.unlockedHintKeys,
       elapsedSeconds: this.state.elapsedSeconds,
+      bestTimeSeconds: this.state.bestTimeSeconds,
       lastSavedAt: new Date().toISOString(),
     };
     this.hasSavedGameData = true;
