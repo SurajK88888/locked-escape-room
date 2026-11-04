@@ -752,7 +752,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
                       .join(' · ')}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <div className="flex items-center gap-2 overflow-x-auto px-2.5 py-2 rounded-md bg-[#12100E]/90 border border-[#D4AF37]/25 shadow-inner [scrollbar-width:thin] [scrollbar-color:rgba(212,175,55,0.55)_#14100D] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-[#14100D] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#D4AF37]/50 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#D4AF37]/85">
                   {FORGOTTEN_ROOM_OBJECTS.map((obj) => {
                     const inspected = snapshot.inspectedObjectIds.includes(
                       obj.id,
@@ -762,13 +762,21 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
                         key={obj.id}
                         type="button"
                         onClick={() => onSelectObject(obj.id)}
-                        className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium tracking-wide transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
                           inspected
-                            ? 'bg-[#221C18] text-[#F3EDE2] border-[#D4AF37]/50 hover:border-[#D4AF37]'
-                            : 'bg-[#12100E] text-[#A89F91] border-white/10 hover:text-[#F3EDE2] hover:border-[#D4AF37]/40'
+                            ? 'bg-gradient-to-b from-[#2A221B] to-[#1E1813] text-[#F3EDE2] border-[#D4AF37]/65 shadow-[0_1px_6px_rgba(212,175,55,0.12)] hover:border-[#D4AF37] hover:text-[#FFF4C8]'
+                            : 'bg-gradient-to-b from-[#1C1713] to-[#14100D] text-[#A89F91] border-[#D4AF37]/25 hover:bg-[#241D17] hover:text-[#F3EDE2] hover:border-[#D4AF37]/55'
                         }`}
                       >
-                        {obj.name}
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            inspected
+                              ? 'bg-[#D4AF37] shadow-[0_0_5px_#D4AF37]'
+                              : 'bg-[#A89F91]/40'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{obj.name}</span>
                       </button>
                     );
                   })}

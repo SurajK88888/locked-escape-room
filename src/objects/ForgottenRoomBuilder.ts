@@ -47,13 +47,29 @@ export class ForgottenRoomBuilder {
     const registerInteractive = (id: string, group: THREE.Object3D) => {
       group.userData.interactiveId = id;
       interactiveGroups.set(id, group);
+      const objectMaterialClones = new Map<THREE.Material, THREE.Material>();
+      const isolateMaterial = (mat: THREE.Material): THREE.Material => {
+        let cloned = objectMaterialClones.get(mat);
+        if (!cloned) {
+          cloned = mat.clone();
+          objectMaterialClones.set(mat, cloned);
+        }
+        return cloned;
+      };
+
       group.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          if (!child.userData.interactiveId) {
-            child.userData.interactiveId = id;
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          if (!mesh.userData.interactiveId) {
+            mesh.userData.interactiveId = id;
           }
-          child.layers.enable(1);
-          raycastMeshes.push(child);
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map(isolateMaterial);
+          } else if (mesh.material) {
+            mesh.material = isolateMaterial(mesh.material);
+          }
+          mesh.layers.enable(1);
+          raycastMeshes.push(mesh);
         }
       });
       rootGroup.add(group);
