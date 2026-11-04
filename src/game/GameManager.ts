@@ -181,6 +181,11 @@ export class GameManager {
             this.sceneManager?.addInspectedBoxRotation(dx, dy);
           }
         },
+        onPanOverviewDelta: (dx) => {
+          if (this.state.phase === 'playing' && !this.state.selectedObjectId) {
+            this.sceneManager?.cameraManager.addOverviewPan(dx);
+          }
+        },
         onWheelIncrement: (wheelIndex) => {
           this.incrementCombinationWheel(wheelIndex, 1);
         },

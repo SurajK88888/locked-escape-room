@@ -14,7 +14,14 @@ export class CameraManager {
   private savedPreInspectionPose: CameraPose | null = null;
   private viewportAspect: number = 16 / 9;
   private isTitleBreathing: boolean = true;
+  private isOverviewMode: boolean = true;
+  private overviewPanOffset: number = 0;
+  private savedPreInspectionPanOffset: number = 0;
   private elapsedTime: number = 0;
+
+  // Isometric screen-right horizontal pan unit vector (perpendicular to view ray in XZ plane)
+  private readonly panRightAxis = new THREE.Vector3(0.7071, 0, -0.7071);
+  private readonly tempViewOffset = new THREE.Vector3();
 
   constructor(width: number, height: number) {
     this.viewportAspect = Math.max(0.4, width / Math.max(1, height));
@@ -24,6 +31,21 @@ export class CameraManager {
 
   public setTitleBreathing(enabled: boolean): void {
     this.isTitleBreathing = enabled;
+  }
+
+  public addOverviewPan(deltaX: number): void {
+    if (!this.isOverviewMode || this.isTitleBreathing) return;
+    // Dragging finger right-to-left (negative deltaX) pans view toward the right wall;
+    // dragging left-to-right (positive deltaX) pans view toward the left wall (exit door).
+    this.overviewPanOffset = THREE.MathUtils.clamp(
+      this.overviewPanOffset - deltaX * 2.2,
+      -1.85,
+      1.85,
+    );
+  }
+
+  public resetOverviewPan(): void {
+    this.overviewPanOffset = 0;
   }
 
   public setPoseImmediate(pose: CameraPose): void {
@@ -39,6 +61,7 @@ export class CameraManager {
   }
 
   public savePreInspectionPose(): void {
+    this.savedPreInspectionPanOffset = this.overviewPanOffset;
     this.savedPreInspectionPose = {
       position: {
         x: this.desiredPosition.x,
@@ -56,14 +79,17 @@ export class CameraManager {
 
   public restorePreInspectionPose(): void {
     this.isTitleBreathing = false;
+    this.isOverviewMode = true;
+    this.overviewPanOffset = this.savedPreInspectionPanOffset;
     if (this.savedPreInspectionPose) {
-      this.transitionToPose(this.savedPreInspectionPose);
+      this.transitionToPose(this.savedPreInspectionPose, true);
     } else {
       this.transitionToOverview();
     }
   }
 
-  public transitionToPose(pose: CameraPose): void {
+  public transitionToPose(pose: CameraPose, keepOverviewMode = false): void {
+    this.isOverviewMode = keepOverviewMode;
     this.desiredPosition.set(pose.position.x, pose.position.y, pose.position.z);
     this.desiredLookAt.set(pose.target.x, pose.target.y, pose.target.z);
     this.desiredBaseFov = pose.fov ?? 42;
@@ -71,17 +97,22 @@ export class CameraManager {
 
   public transitionToOverview(): void {
     this.isTitleBreathing = false;
+    this.isOverviewMode = true;
+    this.overviewPanOffset = 0;
+    this.savedPreInspectionPanOffset = 0;
     this.savedPreInspectionPose = {
       position: { ...FORGOTTEN_ROOM_OVERVIEW_POSE.position },
       target: { ...FORGOTTEN_ROOM_OVERVIEW_POSE.target },
       fov: FORGOTTEN_ROOM_OVERVIEW_POSE.fov,
     };
-    this.transitionToPose(FORGOTTEN_ROOM_OVERVIEW_POSE);
+    this.transitionToPose(FORGOTTEN_ROOM_OVERVIEW_POSE, true);
   }
 
   public transitionToTitle(): void {
     this.isTitleBreathing = true;
-    this.transitionToPose(FORGOTTEN_ROOM_TITLE_POSE);
+    this.isOverviewMode = true;
+    this.overviewPanOffset = 0;
+    this.transitionToPose(FORGOTTEN_ROOM_TITLE_POSE, true);
   }
 
   public handleResize(width: number, height: number): void {
@@ -93,8 +124,8 @@ export class CameraManager {
 
   private computeResponsiveFov(baseFov: number): number {
     if (this.viewportAspect < 1.35) {
-      const factor = Math.min(1.48, 1.35 / Math.max(0.55, this.viewportAspect));
-      return Math.min(68, baseFov * Math.pow(factor, 0.58));
+      const factor = Math.min(1.85, 1.35 / Math.max(0.48, this.viewportAspect));
+      return Math.min(64, baseFov * Math.pow(factor, 0.64));
     }
     return baseFov;
   }
@@ -103,9 +134,32 @@ export class CameraManager {
     this.elapsedTime += delta;
     const dampLambda = 6.5;
 
-    let targetX = this.desiredPosition.x;
-    let targetY = this.desiredPosition.y;
-    let targetZ = this.desiredPosition.z;
+    // In vertical / portrait viewports, step the camera slightly back along its view ray
+    // so the room's left and right walls fit naturally without lens distortion.
+    this.tempViewOffset.subVectors(this.desiredPosition, this.desiredLookAt);
+    if (this.isOverviewMode && this.viewportAspect < 1.15) {
+      const portraitPullback =
+        1 + THREE.MathUtils.clamp((1.15 - this.viewportAspect) * 0.45, 0, 0.28);
+      this.tempViewOffset.multiplyScalar(portraitPullback);
+    }
+
+    const panShiftX = this.isOverviewMode
+      ? this.panRightAxis.x * this.overviewPanOffset
+      : 0;
+    const panShiftZ = this.isOverviewMode
+      ? this.panRightAxis.z * this.overviewPanOffset
+      : 0;
+
+    const effectiveLookAtX = this.desiredLookAt.x + panShiftX;
+    const effectiveLookAtY = this.desiredLookAt.y;
+    const effectiveLookAtZ = this.desiredLookAt.z + panShiftZ;
+
+    // Move camera position partially with pan so the three-quarter isometric framing stays natural
+    let targetX =
+      this.desiredLookAt.x + this.tempViewOffset.x + panShiftX * 0.55;
+    let targetY = this.desiredLookAt.y + this.tempViewOffset.y;
+    let targetZ =
+      this.desiredLookAt.z + this.tempViewOffset.z + panShiftZ * 0.55;
 
     if (this.isTitleBreathing) {
       targetX += Math.sin(this.elapsedTime * 0.45) * 0.14;
@@ -134,19 +188,19 @@ export class CameraManager {
 
     this.currentLookAt.x = THREE.MathUtils.damp(
       this.currentLookAt.x,
-      this.desiredLookAt.x,
+      effectiveLookAtX,
       dampLambda,
       delta,
     );
     this.currentLookAt.y = THREE.MathUtils.damp(
       this.currentLookAt.y,
-      this.desiredLookAt.y,
+      effectiveLookAtY,
       dampLambda,
       delta,
     );
     this.currentLookAt.z = THREE.MathUtils.damp(
       this.currentLookAt.z,
-      this.desiredLookAt.z,
+      effectiveLookAtZ,
       dampLambda,
       delta,
     );

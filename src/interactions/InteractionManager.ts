@@ -5,6 +5,7 @@ export interface InteractionCallbacks {
   onHoverChange: (objectId: string | null) => void;
   onSelectObject: (objectId: string) => void;
   onRotateInspectedDelta: (deltaX: number, deltaY: number) => void;
+  onPanOverviewDelta: (deltaX: number) => void;
   onWheelIncrement: (wheelIndex: number) => void;
   onDrawerToggle: () => void;
   onCollectItem: (itemId: string) => void;
@@ -89,11 +90,15 @@ export class InteractionManager {
       }
 
       const inspectedId = this.callbacks.getInspectedObjectId();
-      if (this.hasDragged && inspectedId) {
+      if (this.hasDragged) {
         const stepX = e.clientX - this.lastDragPos.x;
         const stepY = e.clientY - this.lastDragPos.y;
         this.lastDragPos = { x: e.clientX, y: e.clientY };
-        this.callbacks.onRotateInspectedDelta(stepX * 0.012, stepY * 0.012);
+        if (inspectedId) {
+          this.callbacks.onRotateInspectedDelta(stepX * 0.012, stepY * 0.012);
+        } else {
+          this.callbacks.onPanOverviewDelta(stepX * 0.0055);
+        }
         return;
       }
     }
