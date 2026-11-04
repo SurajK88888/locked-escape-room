@@ -76,8 +76,8 @@ export class SceneManager {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#12100E');
-    this.scene.fog = new THREE.FogExp2('#12100E', 0.032);
+    this.scene.background = new THREE.Color('#140C07');
+    this.scene.fog = new THREE.FogExp2('#140C07', 0.03);
 
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.envTexture = pmremGenerator.fromScene(
@@ -85,7 +85,7 @@ export class SceneManager {
       0.04,
     ).texture;
     this.scene.environment = this.envTexture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.58;
     pmremGenerator.dispose();
 
     this.cameraManager = new CameraManager(width, height);
@@ -111,11 +111,11 @@ export class SceneManager {
   }
 
   private setupLighting(): void {
-    const hemiLight = new THREE.HemisphereLight(0xf3e5ab, 0x261c14, 0.72);
+    const hemiLight = new THREE.HemisphereLight(0xf6df9e, 0x24140a, 0.78);
     hemiLight.position.set(0, 6, 0);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffdfb0, 1.65);
+    const keyLight = new THREE.DirectionalLight(0xffdba0, 1.75);
     keyLight.position.set(4.8, 6.5, 4.5);
     keyLight.castShadow = !this.isSoftwareGl;
     keyLight.shadow.mapSize.width = 1024;
@@ -131,7 +131,12 @@ export class SceneManager {
     keyLight.shadow.normalBias = 0.02;
     this.scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0x9ab4c9, 0.62);
+    // Warm overhead Victorian chandelier candle glow
+    const chandelierLight = new THREE.PointLight(0xffc978, 1.35, 9.5, 1.4);
+    chandelierLight.position.set(-0.4, 3.6, -0.6);
+    this.scene.add(chandelierLight);
+
+    const fillLight = new THREE.DirectionalLight(0xb8a386, 0.58);
     fillLight.position.set(-2.5, 3.8, 5.2);
     this.scene.add(fillLight);
   }

@@ -26,8 +26,8 @@ export class ProceduralMaterialLibrary {
     this.maxAnisotropy = renderer.capabilities.getMaxAnisotropy() || 1;
     this.isSoftwareGl = isSoftwareGl;
 
-    const walnutTex = this.createWoodTexture('#2B1B12', '#1B100A', '#3A2518');
-    const medWalnutTex = this.createWoodTexture('#3D271B', '#28180F', '#4E3324');
+    const walnutTex = this.createWoodTexture('#2D180E', '#180B06', '#432617');
+    const medWalnutTex = this.createWoodTexture('#422516', '#2A150B', '#593520');
     const parquetTex = this.createParquetTexture();
     const plasterTex = this.createPlasterTexture();
     const rugTex = this.createRugTexture();
@@ -35,23 +35,23 @@ export class ProceduralMaterialLibrary {
     this.darkWalnut = this.trackMaterial(
       new THREE.MeshStandardMaterial({
         map: walnutTex,
-        roughness: 0.42,
-        metalness: 0.05,
+        roughness: 0.38,
+        metalness: 0.06,
       }),
     );
 
     this.mediumWalnut = this.trackMaterial(
       new THREE.MeshStandardMaterial({
         map: medWalnutTex,
-        roughness: 0.55,
-        metalness: 0.04,
+        roughness: 0.48,
+        metalness: 0.05,
       }),
     );
 
     this.parquetFloor = this.trackMaterial(
       new THREE.MeshStandardMaterial({
         map: parquetTex,
-        roughness: 0.48,
+        roughness: 0.44,
         metalness: 0.05,
       }),
     );
@@ -59,28 +59,28 @@ export class ProceduralMaterialLibrary {
     this.plasterWall = this.trackMaterial(
       new THREE.MeshStandardMaterial({
         map: plasterTex,
-        roughness: 0.85,
-        metalness: 0.02,
+        roughness: 0.62,
+        metalness: 0.04,
       }),
     );
 
     this.antiqueBrass = this.trackMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#C9A23F'),
-        roughness: 0.24,
+        color: new THREE.Color('#D4AA40'),
+        roughness: 0.22,
         metalness: 0.92,
         anisotropy: 0.65,
-        clearcoat: 0.25,
-        clearcoatRoughness: 0.3,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.28,
       }),
     );
 
     this.brightGoldBrass = this.trackMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#E5C158'),
-        roughness: 0.18,
+        color: new THREE.Color('#ECC860'),
+        roughness: 0.16,
         metalness: 0.95,
-        clearcoat: 0.4,
+        clearcoat: 0.42,
       }),
     );
 
@@ -94,24 +94,24 @@ export class ProceduralMaterialLibrary {
 
     this.hunterLeather = this.trackMaterial(
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#1B362C'),
-        roughness: 0.68,
-        metalness: 0.04,
+        color: new THREE.Color('#193829'),
+        roughness: 0.62,
+        metalness: 0.05,
       }),
     );
 
     this.emeraldGlass = this.trackMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#1F6E4A'),
-        roughness: 0.15,
-        metalness: 0.05,
-        transmission: this.isSoftwareGl ? 0 : 0.72,
+        color: new THREE.Color('#1FA358'),
+        roughness: 0.12,
+        metalness: 0.04,
+        transmission: this.isSoftwareGl ? 0 : 0.76,
         transparent: true,
-        opacity: this.isSoftwareGl ? 0.86 : 1.0,
+        opacity: this.isSoftwareGl ? 0.9 : 1.0,
         ior: 1.52,
         thickness: 0.4,
-        emissive: new THREE.Color('#184D32'),
-        emissiveIntensity: 0.45,
+        emissive: new THREE.Color('#1D8A48'),
+        emissiveIntensity: 0.72,
       }),
     );
 
@@ -138,17 +138,17 @@ export class ProceduralMaterialLibrary {
 
     this.parchmentPaper = this.trackMaterial(
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#E6D7B9'),
-        roughness: 0.78,
+        color: new THREE.Color('#E8D8B8'),
+        roughness: 0.75,
         metalness: 0.0,
       }),
     );
 
     this.warmFilament = this.trackMaterial(
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#FFE299'),
-        emissive: new THREE.Color('#FFAE42'),
-        emissiveIntensity: 2.4,
+        color: new THREE.Color('#FFE6A3'),
+        emissive: new THREE.Color('#FFB84D'),
+        emissiveIntensity: 2.6,
         roughness: 0.2,
       }),
     );
@@ -223,10 +223,10 @@ export class ProceduralMaterialLibrary {
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
 
-    ctx.fillStyle = '#261810';
+    ctx.fillStyle = '#24140B';
     ctx.fillRect(0, 0, 512, 512);
 
-    const tones = ['#2C1C12', '#352217', '#23150D', '#3B261A'];
+    const tones = ['#2D1A0E', '#382113', '#22130A', '#412717'];
     const plankW = 64;
     const plankH = 16;
 
@@ -247,23 +247,43 @@ export class ProceduralMaterialLibrary {
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
 
+    // Rich Victorian coffered mahogany wall paneling gradient
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#595045');
-    grad.addColorStop(1, '#443C33');
+    grad.addColorStop(0, '#3C2618');
+    grad.addColorStop(0.5, '#311E12');
+    grad.addColorStop(1, '#26170D');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    for (let i = 0; i < 400; i++) {
-      const x = (i * 73) % 512;
-      const y = (i * 137) % 512;
-      const r = 8 + (i % 18);
-      ctx.fillStyle =
-        i % 2 === 0
-          ? 'rgba(30, 24, 18, 0.05)'
-          : 'rgba(120, 108, 94, 0.04)';
+    // Subtle wood grain lines across wall panels
+    for (let i = 0; i < 120; i++) {
+      const y = (i / 120) * 512;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(20, 10, 5, 0.18)' : 'rgba(85, 53, 32, 0.14)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+
+    // Recessed coffered wall panel frames
+    const panelCols = 4;
+    const panelRows = 2;
+    const colW = 512 / panelCols;
+    const rowH = 340 / panelRows;
+    for (let r = 0; r < panelRows; r++) {
+      for (let c = 0; c < panelCols; c++) {
+        const px = c * colW + 14;
+        const py = r * rowH + 22;
+        const pw = colW - 28;
+        const ph = rowH - 32;
+        ctx.strokeStyle = 'rgba(18, 9, 4, 0.65)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(px, py, pw, ph);
+        ctx.strokeStyle = 'rgba(196, 154, 69, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 4, py + 4, pw - 8, ph - 8);
+      }
     }
     return this.registerTexture(canvas, 2, 1);
   }

@@ -8,14 +8,15 @@
 }
 
 :root {
-  --background: #12100E;
-  --surface: rgba(24, 20, 17, 0.92);
-  --surface-elevated: rgba(34, 28, 24, 0.95);
+  --background: #140C07;
+  --surface: rgba(34, 20, 12, 0.96);
+  --surface-elevated: rgba(48, 29, 17, 0.97);
   --primary: #D4AF37;
-  --secondary: #2C4A3E;
-  --text-primary: #F3EDE2;
-  --text-muted: #A89F91;
-  --border-subtle: rgba(212, 175, 55, 0.22);
+  --primary-bright: #FCEBBE;
+  --secondary: #1E4631;
+  --text-primary: #F7EBCE;
+  --text-muted: #CBB692;
+  --border-subtle: rgba(212, 175, 55, 0.38);
 }
 
 html,
@@ -26,10 +27,60 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: #12100E;
-  color: #F3EDE2;
+  background-color: #140C07;
+  color: #F7EBCE;
   font-family: var(--font-sans);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+
+.mahogany-panel {
+  background: linear-gradient(180deg, #2A190F 0%, #1C1009 55%, #140B06 100%);
+  border: 2px solid rgba(201, 162, 63, 0.65);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 232, 158, 0.22),
+    inset 0 0 0 1px rgba(42, 25, 15, 0.9);
+}
+
+.mahogany-recessed {
+  background: linear-gradient(180deg, #150C07 0%, #1D110A 100%);
+  border: 1px solid rgba(201, 162, 63, 0.35);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.parchment-card {
+  background: linear-gradient(180deg, #EFE2C6 0%, #DFCCA4 55%, #CFB687 100%);
+  border: 2px solid #8B6914;
+  color: #24150B;
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.72),
+    inset 0 0 18px rgba(110, 79, 40, 0.32);
+}
+
+.brass-button-primary {
+  background: linear-gradient(180deg, #F0CF65 0%, #D4AF37 50%, #A88220 100%);
+  border: 1px solid #FFE89E;
+  color: #1A0F0A;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 250, 220, 0.65);
+}
+
+.brass-button-primary:hover {
+  background: linear-gradient(180deg, #F9DC78 0%, #E2BD42 50%, #BC9328 100%);
+}
+
+.mahogany-button-secondary {
+  background: linear-gradient(180deg, #352013 0%, #24150C 100%);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  color: #F7EBCE;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 158, 0.14);
+}
+
+.mahogany-button-secondary:hover {
+  background: linear-gradient(180deg, #422818 0%, #2E1B10 100%);
+  border-color: #E5C158;
+  color: #FFF6DC;
 }

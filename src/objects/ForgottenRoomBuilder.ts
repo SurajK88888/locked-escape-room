@@ -816,6 +816,49 @@ export class ForgottenRoomBuilder {
     blotter.receiveShadow = !this.isSoftwareGl;
     group.add(blotter);
 
+    // Scattered aged parchment manuscript sheets & brass magnifying glass on desk blotter
+    const sheetOffsets: Array<[number, number, number, number, number]> = [
+      [-0.22, 0.969, 0.14, 0.24, 0.18],
+      [-0.04, 0.97, 0.18, -0.18, 0.15],
+      [-0.32, 0.968, -0.04, 0.12, -0.12],
+    ];
+    sheetOffsets.forEach(([sx, sy, sz, rotY, wDelta]) => {
+      const sheet = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.24 + wDelta * 0.2, 0.18),
+        this.mats.parchmentPaper,
+      );
+      sheet.rotation.x = -Math.PI / 2;
+      sheet.rotation.z = rotY;
+      sheet.position.set(sx, sy, sz);
+      group.add(sheet);
+    });
+
+    // Brass magnifying glass resting over the parchment sheets
+    const magRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.055, 0.007, 10, 24),
+      this.mats.antiqueBrass,
+    );
+    magRim.rotation.x = Math.PI / 2;
+    magRim.position.set(-0.16, 0.976, 0.22);
+    group.add(magRim);
+
+    const magLens = new THREE.Mesh(
+      new THREE.CircleGeometry(0.052, 20),
+      this.mats.clearGlass,
+    );
+    magLens.rotation.x = -Math.PI / 2;
+    magLens.position.set(-0.16, 0.976, 0.22);
+    group.add(magLens);
+
+    const magHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.01, 0.11, 10),
+      this.mats.darkWalnut,
+    );
+    magHandle.rotation.z = Math.PI / 2;
+    magHandle.rotation.y = -0.45;
+    magHandle.position.set(-0.08, 0.976, 0.26);
+    group.add(magHandle);
+
     const legCoords = [
       [-0.84, -0.4],
       [0.84, -0.4],

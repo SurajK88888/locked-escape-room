@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Play, RotateCcw, Home, Volume2, VolumeX } from 'lucide-react';
 import { GameStateSnapshot } from '../core/types';
+import { ArtifactBannerHeader, CornerRivets } from './OrnateFramePrimitives';
 
 interface PauseModalProps {
   snapshot: GameStateSnapshot;
@@ -24,30 +25,27 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   if (snapshot.phase !== 'paused') return null;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-6 bg-[#12100E]/90 pointer-events-auto">
-      <div className="w-full max-w-md rounded-xl bg-[#181411] border border-[#D4AF37]/35 p-6 sm:p-8 shadow-2xl">
-        <div className="text-center mb-6">
-          <h2
-            className="text-2xl font-bold tracking-widest text-[#F3EDE2]"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            GAME PAUSED
-          </h2>
-          <p className="text-xs text-[#A89F91] mt-1">
-            {snapshot.levelTitle} · Inspected {snapshot.inspectedObjectIds.length}/10 Objects
-          </p>
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-6 bg-[#120A06]/90 pointer-events-auto">
+      <div className="relative w-full max-w-md rounded-xl mahogany-panel p-6 sm:p-7">
+        <CornerRivets />
+
+        <div className="mb-5">
+          <ArtifactBannerHeader
+            title="INVESTIGATION PAUSED"
+            subtitle={`${snapshot.levelTitle} · Inspected ${snapshot.inspectedObjectIds.length}/10 Objects`}
+          />
         </div>
 
         {/* Sound Controls */}
-        <div className="p-4 rounded-lg bg-[#12100E] border border-white/10 mb-6">
+        <div className="p-4 rounded-lg mahogany-recessed mb-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-[#F3EDE2]">
+            <span className="text-xs font-semibold text-[#FCEBBE]">
               Master Audio
             </span>
             <button
               type="button"
               onClick={onToggleMute}
-              className="flex items-center gap-1.5 text-xs text-[#D4AF37] hover:underline cursor-pointer"
+              className="flex items-center gap-1.5 text-xs text-[#E5C158] hover:underline cursor-pointer"
             >
               {snapshot.audioMuted ? (
                 <>
@@ -78,7 +76,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onResume}
-            className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#D4AF37] text-[#12100E] font-semibold text-sm hover:bg-[#e0bd42] transition-colors cursor-pointer"
+            className="brass-button-primary w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-bold text-sm transition-all cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Resume Investigation</span>
@@ -88,14 +86,14 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <button
               type="button"
               onClick={() => setConfirmingRestart(true)}
-              className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#221C18] border border-white/15 text-[#F3EDE2] font-medium text-sm hover:border-[#D4AF37] transition-colors cursor-pointer"
+              className="mahogany-button-secondary w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold text-sm transition-all cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-[#D4AF37]" />
+              <RotateCcw className="w-4 h-4 text-[#E5C158]" />
               <span>Restart Level</span>
             </button>
           ) : (
-            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#12100E] border border-[#D4AF37]/50">
-              <span className="text-xs text-[#F3EDE2] flex-1 pl-1">
+            <div className="flex items-center gap-2 p-2.5 rounded-lg mahogany-recessed">
+              <span className="text-xs text-[#F7EBCE] flex-1 pl-1">
                 Reset room progress?
               </span>
               <button
@@ -104,14 +102,14 @@ export const PauseModal: React.FC<PauseModalProps> = ({
                   setConfirmingRestart(false);
                   onRestartLevel();
                 }}
-                className="px-3 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold cursor-pointer"
+                className="brass-button-primary px-3 py-1.5 rounded text-xs font-bold cursor-pointer"
               >
                 Confirm
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingRestart(false)}
-                className="px-3 py-1.5 rounded bg-[#221C18] text-[#A89F91] text-xs cursor-pointer"
+                className="mahogany-button-secondary px-3 py-1.5 rounded text-xs cursor-pointer"
               >
                 Cancel
               </button>
@@ -121,10 +119,10 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onReturnToTitle}
-            className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-transparent border border-white/10 text-[#A89F91] hover:text-[#F3EDE2] hover:border-white/25 font-medium text-sm transition-colors cursor-pointer"
+            className="mahogany-button-secondary w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold text-sm transition-all cursor-pointer"
           >
-            <Home className="w-4 h-4" />
-            <span>Return to Main Menu</span>
+            <Home className="w-4 h-4 text-[#E5C158]" />
+            <span>Save & Return to Main Menu</span>
           </button>
         </div>
       </div>
