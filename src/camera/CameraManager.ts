@@ -11,6 +11,7 @@ export class CameraManager {
   private desiredPosition = new THREE.Vector3();
   private desiredLookAt = new THREE.Vector3();
   private desiredBaseFov: number = 42;
+  private savedPreInspectionPose: CameraPose | null = null;
   private viewportAspect: number = 16 / 9;
   private isTitleBreathing: boolean = true;
   private elapsedTime: number = 0;
@@ -37,6 +38,31 @@ export class CameraManager {
     this.camera.updateProjectionMatrix();
   }
 
+  public savePreInspectionPose(): void {
+    this.savedPreInspectionPose = {
+      position: {
+        x: this.desiredPosition.x,
+        y: this.desiredPosition.y,
+        z: this.desiredPosition.z,
+      },
+      target: {
+        x: this.desiredLookAt.x,
+        y: this.desiredLookAt.y,
+        z: this.desiredLookAt.z,
+      },
+      fov: this.desiredBaseFov,
+    };
+  }
+
+  public restorePreInspectionPose(): void {
+    this.isTitleBreathing = false;
+    if (this.savedPreInspectionPose) {
+      this.transitionToPose(this.savedPreInspectionPose);
+    } else {
+      this.transitionToOverview();
+    }
+  }
+
   public transitionToPose(pose: CameraPose): void {
     this.desiredPosition.set(pose.position.x, pose.position.y, pose.position.z);
     this.desiredLookAt.set(pose.target.x, pose.target.y, pose.target.z);
@@ -45,6 +71,11 @@ export class CameraManager {
 
   public transitionToOverview(): void {
     this.isTitleBreathing = false;
+    this.savedPreInspectionPose = {
+      position: { ...FORGOTTEN_ROOM_OVERVIEW_POSE.position },
+      target: { ...FORGOTTEN_ROOM_OVERVIEW_POSE.target },
+      fov: FORGOTTEN_ROOM_OVERVIEW_POSE.fov,
+    };
     this.transitionToPose(FORGOTTEN_ROOM_OVERVIEW_POSE);
   }
 
@@ -61,7 +92,6 @@ export class CameraManager {
   }
 
   private computeResponsiveFov(baseFov: number): number {
-    // Expand vertical FOV on portrait / narrow viewports so the full room stays framed
     if (this.viewportAspect < 1.35) {
       const factor = Math.min(1.48, 1.35 / Math.max(0.55, this.viewportAspect));
       return Math.min(68, baseFov * Math.pow(factor, 0.58));

@@ -9,7 +9,10 @@ export class AudioManager {
   public unlockAndStartAmbient(): void {
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
         if (!AudioCtx) return;
         this.ctx = new AudioCtx();
       }
@@ -35,7 +38,6 @@ export class AudioManager {
       masterGain.connect(this.ctx.destination);
       this.ambientGain = masterGain;
 
-      // Warm low study room resonance (A1 + E2 subtle fifth)
       const osc1 = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const filter = this.ctx.createBiquadFilter();
@@ -121,27 +123,73 @@ export class AudioManager {
     this.playTone(680, 520, 0.045, 'square', 0.08);
   }
 
+  public playKeyPickupSound(): void {
+    this.playChord([783.99, 987.77, 1318.51], 0.05, 0.22, 'triangle', 0.15);
+  }
+
+  public playCorrectPuzzleSound(): void {
+    this.playChord([440, 554.37, 659.25, 880], 0.07, 0.35, 'sine', 0.17);
+  }
+
+  public playIncorrectAnswerSound(): void {
+    this.playChord([196, 185], 0.09, 0.24, 'sawtooth', 0.12);
+  }
+
+  public playHiddenCompartmentSound(): void {
+    this.playTone(110, 220, 0.42, 'triangle', 0.16);
+  }
+
+  public playMechanicalAlignSound(): void {
+    this.playTone(520, 640, 0.07, 'triangle', 0.12);
+  }
+
+  public playDoorUnlockSound(): void {
+    this.playChord([293.66, 369.99, 440, 587.33], 0.08, 0.45, 'triangle', 0.18);
+  }
+
+  public playVictorySound(): void {
+    this.playChord(
+      [440, 554.37, 659.25, 880, 1108.73],
+      0.1,
+      0.65,
+      'sine',
+      0.2,
+    );
+  }
+
   public playClueDiscoveredSound(): void {
+    this.playChord([440, 554.37, 659.25], 0.07, 0.28, 'sine', 0.14);
+  }
+
+  private playChord(
+    notes: number[],
+    stepDelay: number,
+    duration: number,
+    type: OscillatorType,
+    baseGain: number,
+  ): void {
     if (!this.ctx || this.isMuted || this.platformForceMuted) return;
     try {
       const now = this.ctx.currentTime;
-      const notes = [440, 554.37, 659.25];
       notes.forEach((freq, idx) => {
         if (!this.ctx) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-        gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + idx * stepDelay);
+        gain.gain.setValueAtTime(0.0001, now + idx * stepDelay);
         gain.gain.exponentialRampToValueAtTime(
-          Math.max(0.001, this.getEffectiveGain(0.14)),
-          now + idx * 0.07 + 0.02,
+          Math.max(0.001, this.getEffectiveGain(baseGain)),
+          now + idx * stepDelay + 0.02,
         );
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.28);
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          now + idx * stepDelay + duration,
+        );
         osc.connect(gain);
         gain.connect(this.ctx.destination);
-        osc.start(now + idx * 0.07);
-        osc.stop(now + idx * 0.07 + 0.3);
+        osc.start(now + idx * stepDelay);
+        osc.stop(now + idx * stepDelay + duration + 0.02);
       });
     } catch {
       // Ignore
@@ -162,7 +210,10 @@ export class AudioManager {
       const gain = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(20, endFreq),
+        now + duration,
+      );
 
       const targetGain = Math.max(0.0001, this.getEffectiveGain(baseGain));
       gain.gain.setValueAtTime(targetGain, now);

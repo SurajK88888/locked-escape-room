@@ -2,6 +2,14 @@ export type GameLifecyclePhase = 'title' | 'playing' | 'inspecting' | 'paused' |
 
 export type ObjectCategory = 'furniture' | 'puzzle' | 'clue' | 'compartment' | 'mechanism';
 
+export type BookshelfSymbolId = 'sun' | 'moon' | 'hourglass' | 'key';
+
+export type PuzzleId =
+  | 'puzzle_a_combination'
+  | 'puzzle_b_bookshelf'
+  | 'puzzle_c_mechanical'
+  | 'puzzle_d_exit_door';
+
 export interface Vector3Tuple {
   x: number;
   y: number;
@@ -33,6 +41,7 @@ export interface InteractiveObjectMetadata {
   supportsRotation: boolean;
   supportsDirectToggle?: boolean;
   toggleActionLabel?: string;
+  requiredInventoryItemId?: string;
   inspectionPose: CameraPose;
   embeddedClue?: EmbeddedClueInfo;
   statusText: string;
@@ -41,16 +50,25 @@ export interface InteractiveObjectMetadata {
 export interface InventoryItemDefinition {
   id: string;
   name: string;
+  shortLabel: string;
   description: string;
+  inspectableNoteText?: string;
   compatibleTargets: string[];
 }
 
 export interface ProgressiveHint {
   id: string;
+  puzzleId: PuzzleId;
   stageName: string;
   level1: string;
   level2: string;
   level3: string;
+}
+
+export interface FeedbackState {
+  type: 'success' | 'error' | 'info';
+  message: string;
+  timestamp: number;
 }
 
 export interface SaveDataV1 {
@@ -59,9 +77,18 @@ export interface SaveDataV1 {
   discoveredClueIds: string[];
   inspectedObjectIds: string[];
   inventoryItemIds: string[];
-  completedPuzzleIds: string[];
+  collectedWorldItemIds: string[];
+  completedPuzzleIds: PuzzleId[];
   drawerOpen: boolean;
+  cabinetUnlocked: boolean;
   combinationWheels: [number, number, number, number];
+  combinationUnlocked: boolean;
+  bookshelfSequence: BookshelfSymbolId[];
+  bookshelfSolved: boolean;
+  gearInserted: boolean;
+  mechanicalAngles: [number, number, number]; // degrees: [outer, middle, inner]
+  mechanicalSolved: boolean;
+  exitDoorUnlocked: boolean;
   hintsUsedCount: number;
   elapsedSeconds: number;
   lastSavedAt: string;
@@ -76,10 +103,19 @@ export interface GameStateSnapshot {
   discoveredClueIds: string[];
   inspectedObjectIds: string[];
   inventoryItemIds: string[];
+  collectedWorldItemIds: string[];
   selectedInventoryItemId: string | null;
-  completedPuzzleIds: string[];
+  completedPuzzleIds: PuzzleId[];
   drawerOpen: boolean;
+  cabinetUnlocked: boolean;
   combinationWheels: [number, number, number, number];
+  combinationUnlocked: boolean;
+  bookshelfSequence: BookshelfSymbolId[];
+  bookshelfSolved: boolean;
+  gearInserted: boolean;
+  mechanicalAngles: [number, number, number];
+  mechanicalSolved: boolean;
+  exitDoorUnlocked: boolean;
   hintsUsedCount: number;
   activeHintLevel: 0 | 1 | 2 | 3;
   elapsedSeconds: number;
@@ -87,6 +123,7 @@ export interface GameStateSnapshot {
   audioVolume: number;
   hudCollapsed: boolean;
   statusMessage: string | null;
+  puzzleFeedback: FeedbackState | null;
   platformMode: 'youtube-playables' | 'standalone-dev';
   isSoftwareGl: boolean;
 }

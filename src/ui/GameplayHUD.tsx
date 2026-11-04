@@ -12,27 +12,52 @@ import {
   FileText,
   Cog,
   DoorOpen,
+  Check,
+  RotateCcw,
+  Sparkles,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
-import { GameStateSnapshot, InteractiveObjectMetadata } from '../core/types';
 import {
-  FORGOTTEN_ROOM_HINTS,
+  BookshelfSymbolId,
+  GameStateSnapshot,
+  InteractiveObjectMetadata,
+  InventoryItemDefinition,
+  ProgressiveHint,
+} from '../core/types';
+import {
+  BOOKSHELF_SYMBOL_DEFINITIONS,
   FORGOTTEN_ROOM_OBJECTS,
   INITIAL_INVENTORY_DEFINITIONS,
+  TARGET_MECHANICAL_ANGLES,
 } from '../levels/forgottenRoomData';
 
 interface GameplayHUDProps {
   snapshot: GameStateSnapshot;
   hoveredMetadata: InteractiveObjectMetadata | null;
   selectedMetadata: InteractiveObjectMetadata | null;
+  selectedInventoryItem: InventoryItemDefinition | null;
+  activeStageHint: ProgressiveHint;
   onSelectObject: (objectId: string) => void;
   onCloseInspection: () => void;
+  onResetRotation: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
   onToggleHudCollapsed: () => void;
   onCycleHint: () => void;
   onDismissHint: () => void;
-  onIncrementWheel: (wheelIndex: number) => void;
+  onIncrementWheel: (wheelIndex: number, delta: number) => void;
+  onConfirmCombination: () => void;
+  onToggleBookshelfSymbol: (symbolId: BookshelfSymbolId) => void;
+  onResetBookshelfSequence: () => void;
+  onConfirmBookshelfSequence: () => void;
+  onRotateMechanicalRing: (ringIndex: 0 | 1 | 2) => void;
+  onConfirmMechanicalAlignment: () => void;
+  onUnlockExitDoor: () => void;
   onToggleDrawer: () => void;
+  onCollectItem: (itemId: string) => void;
+  onSelectInventoryItem: (itemId: string | null) => void;
+  onUseSelectedInventoryItem: (targetObjectId?: string) => void;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -45,15 +70,28 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
   snapshot,
   hoveredMetadata,
   selectedMetadata,
+  selectedInventoryItem,
+  activeStageHint,
   onSelectObject,
   onCloseInspection,
+  onResetRotation,
   onTogglePause,
   onToggleMute,
   onToggleHudCollapsed,
   onCycleHint,
   onDismissHint,
   onIncrementWheel,
+  onConfirmCombination,
+  onToggleBookshelfSymbol,
+  onResetBookshelfSequence,
+  onConfirmBookshelfSequence,
+  onRotateMechanicalRing,
+  onConfirmMechanicalAlignment,
+  onUnlockExitDoor,
   onToggleDrawer,
+  onCollectItem,
+  onSelectInventoryItem,
+  onUseSelectedInventoryItem,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -77,23 +115,31 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
     return null;
   }
 
-  const currentHint = FORGOTTEN_ROOM_HINTS[0];
   const hintText =
     snapshot.activeHintLevel === 1
-      ? currentHint.level1
+      ? activeStageHint.level1
       : snapshot.activeHintLevel === 2
-        ? currentHint.level2
+        ? activeStageHint.level2
         : snapshot.activeHintLevel === 3
-          ? currentHint.level3
+          ? activeStageHint.level3
           : null;
 
+  const isSmallKeyCollected =
+    snapshot.collectedWorldItemIds.includes('small_brass_key');
+  const isSymbolNoteCollected =
+    snapshot.collectedWorldItemIds.includes('symbol_note');
+  const isGearCollected =
+    snapshot.collectedWorldItemIds.includes('mechanical_component');
+  const isFinalKeyCollected =
+    snapshot.collectedWorldItemIds.includes('final_exit_key');
+
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
       {/* Top Perimeter Bar */}
-      <div className="flex items-start justify-between gap-4">
-        {/* Top-Left: Level Title & Unboxed Tabular Progress Readout */}
-        <div className="pointer-events-auto bg-[#181411]/92 border border-[#D4AF37]/25 rounded-lg px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
+      <div className="flex items-start justify-between gap-3">
+        {/* Top-Left: Level Title & Tabular Progress Readout */}
+        <div className="pointer-events-auto bg-[#181411]/94 border border-[#D4AF37]/30 rounded-lg px-3.5 py-2">
+          <div className="flex items-center gap-2">
             <span
               className="text-sm sm:text-base font-bold tracking-wider text-[#F3EDE2]"
               style={{ fontFamily: 'var(--font-display)' }}
@@ -107,25 +153,25 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
               {formatDuration(snapshot.elapsedSeconds)}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-xs text-[#A89F91] font-mono tabular-nums mt-0.5">
-            <span>
-              Inspected {snapshot.inspectedObjectIds.length}/{FORGOTTEN_ROOM_OBJECTS.length}
-            </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#A89F91] font-mono tabular-nums mt-0.5">
+            <span>Puzzles {snapshot.completedPuzzleIds.length}/4</span>
             <span aria-hidden="true">·</span>
             <span>Clues {snapshot.discoveredClueIds.length}/4</span>
             <span aria-hidden="true">·</span>
-            <span>Hints {snapshot.hintsUsedCount}</span>
+            <span>Items {snapshot.inventoryItemIds.length}/4</span>
           </div>
         </div>
 
         {/* Center Contextual Hover Indicator (Room Overview Mode) */}
         {snapshot.phase === 'playing' && hoveredMetadata && (
-          <div className="hidden md:flex flex-col items-center bg-[#181411]/92 border border-[#D4AF37]/40 rounded-lg px-4 py-2">
+          <div className="hidden md:flex flex-col items-center bg-[#181411]/94 border border-[#D4AF37]/45 rounded-lg px-4 py-2">
             <span className="text-xs font-semibold text-[#F3EDE2]">
               {hoveredMetadata.name}
             </span>
             <span className="text-[11px] text-[#D4AF37]">
-              Click to Inspect Closely
+              {selectedInventoryItem
+                ? `Click to Inspect or Use ${selectedInventoryItem.shortLabel}`
+                : 'Click / Tap to Inspect Closely'}
             </span>
           </div>
         )}
@@ -136,7 +182,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
             <button
               type="button"
               onClick={onCloseInspection}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Room (Esc)</span>
@@ -147,7 +193,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
             type="button"
             onClick={onToggleMute}
             aria-label={snapshot.audioMuted ? 'Unmute' : 'Mute'}
-            className="p-2.5 rounded-lg bg-[#181411]/92 border border-[#D4AF37]/25 text-[#F3EDE2] hover:border-[#D4AF37] transition-colors cursor-pointer"
+            className="p-2.5 rounded-lg bg-[#181411]/94 border border-[#D4AF37]/30 text-[#F3EDE2] hover:border-[#D4AF37] transition-colors cursor-pointer"
           >
             {snapshot.audioMuted ? (
               <VolumeX className="w-4 h-4 text-[#A89F91]" />
@@ -160,7 +206,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
             type="button"
             onClick={onTogglePause}
             aria-label="Pause Game"
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#181411]/92 border border-[#D4AF37]/25 text-xs font-medium text-[#F3EDE2] hover:border-[#D4AF37] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#181411]/94 border border-[#D4AF37]/30 text-xs font-medium text-[#F3EDE2] hover:border-[#D4AF37] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Pause className="w-4 h-4 text-[#D4AF37]" />
             <span className="hidden sm:inline">Pause</span>
@@ -168,19 +214,59 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
         </div>
       </div>
 
-      {/* Transient Status Notification Toast & Progressive Hint Banner */}
-      <div className="my-auto flex flex-col items-center pointer-events-none gap-2">
-        {snapshot.statusMessage && (
-          <div className="bg-[#181411]/95 border border-[#D4AF37]/50 text-[#F3EDE2] text-xs sm:text-sm px-4 py-2 rounded-lg shadow-lg">
+      {/* Middle Feedback / Clue Note / Progressive Hint Banner */}
+      <div className="my-auto flex flex-col items-center pointer-events-none gap-2 px-2">
+        {snapshot.puzzleFeedback && (
+          <div
+            className={`pointer-events-auto max-w-lg flex items-start gap-2.5 px-4 py-2.5 rounded-lg border text-xs sm:text-sm shadow-xl ${
+              snapshot.puzzleFeedback.type === 'success'
+                ? 'bg-[#15261E]/95 border-[#4ADE80]/60 text-[#F3EDE2]'
+                : snapshot.puzzleFeedback.type === 'error'
+                  ? 'bg-[#2C1414]/95 border-[#F87171]/60 text-[#F3EDE2]'
+                  : 'bg-[#181411]/95 border-[#D4AF37]/60 text-[#F3EDE2]'
+            }`}
+          >
+            {snapshot.puzzleFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+            )}
+            <span>{snapshot.puzzleFeedback.message}</span>
+          </div>
+        )}
+
+        {!snapshot.puzzleFeedback && snapshot.statusMessage && (
+          <div className="bg-[#181411]/94 border border-[#D4AF37]/45 text-[#F3EDE2] text-xs sm:text-sm px-4 py-2 rounded-lg shadow-lg">
             {snapshot.statusMessage}
           </div>
         )}
 
+        {/* Selected Symbol Note Reader Overlay when selected in Inventory */}
+        {selectedInventoryItem?.inspectableNoteText && (
+          <div className="pointer-events-auto max-w-md bg-[#221C16]/95 border border-[#D4AF37]/60 rounded-lg p-3.5 text-left shadow-xl">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-xs font-semibold text-[#D4AF37]">
+                Parchment Symbol Note (Inventory)
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectInventoryItem(null)}
+                className="text-[11px] text-[#A89F91] hover:text-[#F3EDE2] cursor-pointer"
+              >
+                Close Note
+              </button>
+            </div>
+            <p className="text-xs text-[#F3EDE2] italic leading-relaxed">
+              {selectedInventoryItem.inspectableNoteText}
+            </p>
+          </div>
+        )}
+
         {hintText && (
-          <div className="pointer-events-auto max-w-lg bg-[#181411]/95 border border-[#D4AF37] rounded-lg p-3.5 text-left shadow-xl">
+          <div className="pointer-events-auto max-w-lg bg-[#181411]/96 border border-[#D4AF37] rounded-lg p-3.5 text-left shadow-xl">
             <div className="flex items-center justify-between gap-4 mb-1">
               <span className="text-xs font-semibold text-[#D4AF37]">
-                {currentHint.stageName} — Hint {snapshot.activeHintLevel}/3
+                {activeStageHint.stageName} — Hint {snapshot.activeHintLevel}/3
               </span>
               <button
                 type="button"
@@ -199,11 +285,10 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
 
       {/* Unified Collapsible Bottom Dock */}
       <div className="w-full max-w-[940px] mx-auto flex flex-col items-center">
-        {/* Collapse / Expand Toggle Button */}
         <button
           type="button"
           onClick={onToggleHudCollapsed}
-          className="pointer-events-auto flex items-center gap-1.5 px-3.5 py-1 rounded-t-lg bg-[#181411]/92 border border-b-0 border-[#D4AF37]/25 text-[11px] font-medium text-[#A89F91] hover:text-[#F3EDE2] transition-colors cursor-pointer"
+          className="pointer-events-auto flex items-center gap-1.5 px-3.5 py-1 rounded-t-lg bg-[#181411]/94 border border-b-0 border-[#D4AF37]/30 text-[11px] font-medium text-[#A89F91] hover:text-[#F3EDE2] transition-colors cursor-pointer"
         >
           {snapshot.hudCollapsed ? (
             <>
@@ -219,10 +304,10 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
         </button>
 
         {!snapshot.hudCollapsed && (
-          <div className="pointer-events-auto w-full bg-[#181411]/95 border border-[#D4AF37]/30 rounded-lg p-3.5 sm:p-4 shadow-2xl">
-            {/* Inspection Mode Details or Room Overview Object Selector */}
+          <div className="pointer-events-auto w-full bg-[#181411]/96 border border-[#D4AF37]/35 rounded-lg p-3 sm:p-4 shadow-2xl">
+            {/* Inspection Mode Context Panel OR Room Overview Bar */}
             {snapshot.phase === 'inspecting' && selectedMetadata ? (
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-3 mb-3 border-b border-white/10">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 pb-3 mb-3 border-b border-white/10">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2
@@ -242,75 +327,436 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
                     {selectedMetadata.description}
                   </p>
                   {selectedMetadata.embeddedClue && (
-                    <p className="text-xs text-[#F3EDE2] mt-1.5 font-medium">
+                    <p className="text-xs text-[#F3EDE2] mt-1 font-medium">
                       <span className="text-[#D4AF37] font-semibold">
-                        Observed Clue [{selectedMetadata.embeddedClue.romanLabel}]:{' '}
+                        Clue [{selectedMetadata.embeddedClue.romanLabel}]:{' '}
                       </span>
                       {selectedMetadata.embeddedClue.observationDetail}
                     </p>
                   )}
-                  <p className="text-[11px] text-[#D4AF37]/90 mt-1">
-                    {selectedMetadata.inspectionInstruction}
-                  </p>
                 </div>
 
-                {/* Contextual Object Sub-Controls */}
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Contextual Puzzle & Mechanism Controls */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto justify-end">
+                  {/* STAGE A: COMBINATION BOX */}
                   {selectedMetadata.id === 'combination_box' && (
-                    <div className="flex items-center gap-1.5 bg-[#12100E] px-3 py-2 rounded-lg border border-[#D4AF37]/30">
-                      <span className="text-xs text-[#A89F91] mr-1">Wheels:</span>
-                      {snapshot.combinationWheels.map((digit, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => onIncrementWheel(idx)}
-                          className="w-8 h-9 rounded bg-[#221C18] border border-[#D4AF37]/50 text-sm font-mono font-bold tabular-nums text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#12100E] transition-colors cursor-pointer"
-                          title={`Rotate Wheel ${idx + 1}`}
-                        >
-                          {digit}
-                        </button>
-                      ))}
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#A89F91] ml-2">
-                        <RotateCw className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        Drag 3D Box
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2.5 bg-[#12100E] px-3.5 py-2.5 rounded-lg border border-[#D4AF37]/45">
+                      {!snapshot.combinationUnlocked ? (
+                        <>
+                          <div className="flex items-center gap-2">
+                            {snapshot.combinationWheels.map((digit, idx) => (
+                              <div
+                                key={idx}
+                                className="flex flex-col items-center bg-[#1C1612] border border-[#D4AF37]/40 rounded-md px-1.5 py-1"
+                              >
+                                <span className="text-[10px] font-mono font-semibold text-[#D4AF37]">
+                                  {['I', 'II', 'III', 'IV'][idx]}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onIncrementWheel(idx, 1)}
+                                  className="text-[10px] text-[#A89F91] hover:text-[#F3EDE2] px-1 cursor-pointer"
+                                  title={`Increase Wheel ${idx + 1}`}
+                                >
+                                  ▲
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onIncrementWheel(idx, 1)}
+                                  className="w-8 h-8 rounded bg-[#2A211B] border border-[#D4AF37]/60 text-base font-mono font-bold tabular-nums text-[#FFF4C8] hover:bg-[#D4AF37] hover:text-[#12100E] transition-colors cursor-pointer"
+                                  title={`Click to change Wheel ${idx + 1}`}
+                                >
+                                  {digit}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onIncrementWheel(idx, -1)}
+                                  className="text-[10px] text-[#A89F91] hover:text-[#F3EDE2] px-1 cursor-pointer"
+                                  title={`Decrease Wheel ${idx + 1}`}
+                                >
+                                  ▼
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <button
+                              type="button"
+                              onClick={onConfirmCombination}
+                              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-bold hover:bg-[#e0bd42] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Confirm Code</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={onResetRotation}
+                              className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221C18] border border-white/15 text-[11px] text-[#A89F91] hover:text-[#F3EDE2] cursor-pointer"
+                              title="Reset 3D Box View Angle"
+                            >
+                              <RotateCw className="w-3 h-3 text-[#D4AF37]" />
+                              <span>Center 3D View</span>
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-[#4ADE80] mr-1">
+                            Box Unlocked (2741)
+                          </span>
+                          {!isSmallKeyCollected && (
+                            <button
+                              type="button"
+                              onClick={() => onCollectItem('small_brass_key')}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Take Small Brass Key</span>
+                            </button>
+                          )}
+                          {!isSymbolNoteCollected && (
+                            <button
+                              type="button"
+                              onClick={() => onCollectItem('symbol_note')}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Take Symbol Note</span>
+                            </button>
+                          )}
+                          {isSmallKeyCollected && isSymbolNoteCollected && (
+                            <span className="text-xs text-[#A89F91]">
+                              All contents collected.
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
+                  {/* STAGE B: BOOKSHELF SYMBOL SEQUENCE */}
+                  {selectedMetadata.id === 'bookshelf' && (
+                    <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2.5 bg-[#12100E] px-3.5 py-2.5 rounded-lg border border-[#D4AF37]/45">
+                      {!snapshot.bookshelfSolved ? (
+                        <>
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-1 text-[11px] font-mono text-[#D4AF37]">
+                              <span>Sequence Slots:</span>
+                              {[0, 1, 2, 3].map((slotIdx) => {
+                                const symId =
+                                  snapshot.bookshelfSequence[slotIdx];
+                                const def = BOOKSHELF_SYMBOL_DEFINITIONS.find(
+                                  (d) => d.id === symId,
+                                );
+                                return (
+                                  <span
+                                    key={slotIdx}
+                                    className={`px-1.5 py-0.5 rounded border ${
+                                      def
+                                        ? 'bg-[#2A2116] border-[#D4AF37] text-[#FFF4C8] font-bold'
+                                        : 'bg-[#181411] border-white/15 text-[#A89F91]'
+                                    }`}
+                                  >
+                                    {def
+                                      ? `${slotIdx + 1}:${def.glyph}`
+                                      : `${slotIdx + 1}:_`}
+                                  </span>
+                                );
+                              })}
+                            </div>
+
+                            {/* Medallion buttons in shelf order (Hourglass, Sun, Key, Moon) */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {(
+                                ['hourglass', 'sun', 'key', 'moon'] as const
+                              ).map((symId) => {
+                                const sym = BOOKSHELF_SYMBOL_DEFINITIONS.find(
+                                  (d) => d.id === symId,
+                                )!;
+                                const orderIdx =
+                                  snapshot.bookshelfSequence.indexOf(sym.id);
+                                const isSelected = orderIdx !== -1;
+                                return (
+                                  <button
+                                    key={sym.id}
+                                    type="button"
+                                    onClick={() =>
+                                      onToggleBookshelfSymbol(sym.id)
+                                    }
+                                    className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-[#D4AF37] text-[#12100E] border-[#D4AF37] font-bold'
+                                        : 'bg-[#221C18] text-[#F3EDE2] border-[#D4AF37]/40 hover:border-[#D4AF37]'
+                                    }`}
+                                  >
+                                    <span className="text-sm">{sym.glyph}</span>
+                                    <span>{sym.name.split(' ')[1]}</span>
+                                    {isSelected && (
+                                      <span className="ml-0.5 px-1.5 py-0.2 rounded bg-[#12100E] text-[#D4AF37] font-mono text-[10px]">
+                                        #{orderIdx + 1}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={onConfirmBookshelfSequence}
+                              className="flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-bold hover:bg-[#e0bd42] cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Confirm</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={onResetBookshelfSequence}
+                              className="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#221C18] border border-white/15 text-xs text-[#A89F91] hover:text-[#F3EDE2] cursor-pointer"
+                              title="Reset Symbol Sequence"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Reset</span>
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#4ADE80]">
+                            Symbol Sequence Solved (☀ → ☾ → ⌛ → ⚷)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSelectObject('hidden_compartment')}
+                            className="px-3 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                          >
+                            Inspect Unsealed Wall Mechanism
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* SIDE CURIO CABINET (Unlocked with Small Brass Key) */}
+                  {selectedMetadata.id === 'small_cabinet' && (
+                    <div className="flex flex-wrap items-center gap-2 bg-[#12100E] px-3 py-2 rounded-lg border border-[#D4AF37]/35">
+                      {!snapshot.cabinetUnlocked ? (
+                        snapshot.inventoryItemIds.includes('small_brass_key') ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectInventoryItem('small_brass_key');
+                              setTimeout(
+                                () =>
+                                  onUseSelectedInventoryItem('small_cabinet'),
+                                10,
+                              );
+                            }}
+                            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>Unlock Cabinet with Small Brass Key</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#A89F91]">
+                            Locked — Requires Small Brass Key (inside Combination Box)
+                          </span>
+                        )
+                      ) : (
+                        <div className="text-xs text-[#F3EDE2] font-mono tabular-nums">
+                          <span className="text-[#4ADE80] font-semibold mr-2">
+                            Blueprint Revealed:
+                          </span>
+                          <span>
+                            Outer = 0° (▲) · Middle = 90° (▶) · Inner = 180° (▼)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* STAGE C: CONCEALED WALL MECHANISM */}
+                  {selectedMetadata.id === 'hidden_compartment' && (
+                    <div className="flex flex-wrap items-center gap-2 bg-[#12100E] px-3 py-2 rounded-lg border border-[#D4AF37]/35">
+                      {!snapshot.bookshelfSolved ? (
+                        <span className="text-xs text-[#A89F91]">
+                          Sealed Wainscoting — Solve the Bookshelf Symbol Sequence first.
+                        </span>
+                      ) : !isGearCollected ? (
+                        <button
+                          type="button"
+                          onClick={() => onCollectItem('mechanical_component')}
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                        >
+                          <Cog className="w-4 h-4" />
+                          <span>Collect Brass Planetary Gear</span>
+                        </button>
+                      ) : !snapshot.gearInserted ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              snapshot.selectedInventoryItemId !==
+                              'mechanical_component'
+                            ) {
+                              onSelectInventoryItem('mechanical_component');
+                            }
+                            setTimeout(
+                              () =>
+                                onUseSelectedInventoryItem(
+                                  'hidden_compartment',
+                                ),
+                              10,
+                            );
+                          }}
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                        >
+                          <Cog className="w-4 h-4" />
+                          <span>Insert Brass Planetary Gear</span>
+                        </button>
+                      ) : !snapshot.mechanicalSolved ? (
+                        <>
+                          {(['Outer', 'Middle', 'Inner'] as const).map(
+                            (label, idx) => {
+                              const rIdx = idx as 0 | 1 | 2;
+                              const deg = snapshot.mechanicalAngles[rIdx];
+                              const aligned =
+                                deg === TARGET_MECHANICAL_ANGLES[rIdx];
+                              return (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  onClick={() => onRotateMechanicalRing(rIdx)}
+                                  className={`px-2.5 py-1.5 rounded border text-xs font-mono tabular-nums transition-colors cursor-pointer ${
+                                    aligned
+                                      ? 'bg-[#15261E] border-[#4ADE80] text-[#4ADE80] font-semibold'
+                                      : 'bg-[#221C18] border-[#D4AF37]/40 text-[#F3EDE2] hover:border-[#D4AF37]'
+                                  }`}
+                                >
+                                  {label}: {deg}°
+                                </button>
+                              );
+                            },
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={onConfirmMechanicalAlignment}
+                            className="flex items-center gap-1 px-3.5 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Verify Alignment</span>
+                          </button>
+                        </>
+                      ) : !isFinalKeyCollected ? (
+                        <button
+                          type="button"
+                          onClick={() => onCollectItem('final_exit_key')}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                          <span>Collect Heavy Ward Exit Key</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#4ADE80]">
+                            Stage C Complete — Exit Key Collected
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSelectObject('exit_door')}
+                            className="px-3 py-1.5 rounded bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] cursor-pointer"
+                          >
+                            Go to Exit Door
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* STAGE D: MAIN WOODEN EXIT DOOR */}
+                  {selectedMetadata.id === 'exit_door' && (
+                    <div className="flex items-center gap-2 bg-[#12100E] px-3 py-2 rounded-lg border border-[#D4AF37]/35">
+                      {snapshot.inventoryItemIds.includes('final_exit_key') ? (
+                        <button
+                          type="button"
+                          onClick={onUnlockExitDoor}
+                          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-bold hover:bg-[#e0bd42] transition-colors cursor-pointer"
+                        >
+                          <DoorOpen className="w-4 h-4" />
+                          <span>Unlock Exit Door with Heavy Ward Exit Key</span>
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[#A89F91]">
+                          Locked — Solve Stages A, B, and C to obtain the Heavy Ward Exit Key.
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* STUDY DESK DRAWERS */}
                   {selectedMetadata.id === 'desk_drawers' && (
-                    <button
-                      type="button"
-                      onClick={onToggleDrawer}
-                      className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {snapshot.drawerOpen ? 'Close Top Drawer' : 'Slide Top Drawer Open'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {snapshot.drawerOpen && (
+                        <span className="text-xs text-[#D4AF37] italic max-w-xs">
+                          Ledger Note: "Four Roman clues unlock the desk casket; its note awakens the bookshelf."
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onToggleDrawer}
+                        className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {snapshot.drawerOpen
+                          ? 'Close Top Drawer'
+                          : 'Slide Top Drawer Open'}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
             ) : (
-              /* Room Overview Mode: Quick Interactive Object Bar for Touch & Desktop */
-              <div className="pb-3 mb-3 border-b border-white/10">
-                <div className="flex items-center justify-between text-xs text-[#A89F91] mb-2">
+              /* Room Overview Mode: Quick Interactive Object Bar + Discovered Clues Readout */
+              <div className="pb-2.5 mb-2.5 border-b border-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A89F91] mb-2">
                   <span>
-                    Click or tap any object in the 3D room (or select below) to zoom in and inspect:
+                    Click or tap any 3D object to zoom in and inspect:
                   </span>
                   <span className="font-mono tabular-nums text-[#D4AF37]">
-                    Discovered Combination Clues:{' '}
-                    {(['wall_clock', 'bookshelf', 'decorative_painting', 'table_lamp'] as const)
+                    Clues:{' '}
+                    {(
+                      [
+                        'wall_clock',
+                        'bookshelf',
+                        'decorative_painting',
+                        'table_lamp',
+                      ] as const
+                    )
                       .map((id, i) => {
-                        const obj = FORGOTTEN_ROOM_OBJECTS.find((o) => o.id === id);
+                        const obj = FORGOTTEN_ROOM_OBJECTS.find(
+                          (o) => o.id === id,
+                        );
                         const clue = obj?.embeddedClue;
                         const found =
-                          clue && snapshot.discoveredClueIds.includes(clue.clueId);
-                        return `${['I', 'II', 'III', 'IV'][i]}:${found ? clue.digitValue : '?'}`;
+                          clue &&
+                          snapshot.discoveredClueIds.includes(clue.clueId);
+                        return `${['I', 'II', 'III', 'IV'][i]}:${
+                          found ? clue.digitValue : '?'
+                        }`;
                       })
                       .join(' · ')}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                   {FORGOTTEN_ROOM_OBJECTS.map((obj) => {
-                    const inspected = snapshot.inspectedObjectIds.includes(obj.id);
+                    const inspected = snapshot.inspectedObjectIds.includes(
+                      obj.id,
+                    );
                     return (
                       <button
                         key={obj.id}
@@ -330,15 +776,16 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
               </div>
             )}
 
-            {/* Bottom Row: Inventory Bar + Progressive Hint Button */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* 4 Inventory Slots */}
-              <div className="flex items-center gap-2 overflow-x-auto">
+            {/* Bottom Row: Interactive Inventory Bar + Use Item Action + Progressive Hint Button */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto">
                 <span className="text-xs font-medium text-[#A89F91] mr-1 whitespace-nowrap">
                   Inventory:
                 </span>
                 {INITIAL_INVENTORY_DEFINITIONS.map((item, idx) => {
                   const collected = snapshot.inventoryItemIds.includes(item.id);
+                  const isSelected =
+                    snapshot.selectedInventoryItemId === item.id;
                   const IconComponent =
                     idx === 0
                       ? KeyRound
@@ -347,38 +794,57 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
                         : idx === 2
                           ? Cog
                           : DoorOpen;
+
                   return (
-                    <div
+                    <button
                       key={item.id}
+                      type="button"
+                      disabled={!collected}
+                      onClick={() => onSelectInventoryItem(item.id)}
                       title={
                         collected
-                          ? `${item.name}: ${item.description}`
-                          : `${item.name} (Not yet collected)`
+                          ? `${item.name}: ${item.description} (Click to select/deselect)`
+                          : `${item.name} (Locked)`
                       }
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs whitespace-nowrap shrink-0 ${
-                        collected
-                          ? 'bg-[#221C18] border-[#D4AF37] text-[#F3EDE2]'
-                          : 'bg-[#12100E]/80 border-white/10 text-[#A89F91]/50'
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs transition-colors whitespace-nowrap shrink-0 ${
+                        !collected
+                          ? 'bg-[#12100E]/60 border-white/10 text-[#A89F91]/40 cursor-not-allowed'
+                          : isSelected
+                            ? 'bg-[#D4AF37] border-[#D4AF37] text-[#12100E] font-semibold cursor-pointer'
+                            : 'bg-[#221C18] border-[#D4AF37]/45 text-[#F3EDE2] hover:border-[#D4AF37] cursor-pointer'
                       }`}
                     >
-                      <IconComponent className="w-3.5 h-3.5 text-[#D4AF37]/70" />
-                      <span>{collected ? item.name : `Slot ${idx + 1}`}</span>
-                    </div>
+                      <IconComponent className="w-3.5 h-3.5" />
+                      <span>{collected ? item.shortLabel : `Slot ${idx + 1}`}</span>
+                    </button>
                   );
                 })}
+
+                {selectedInventoryItem &&
+                  snapshot.phase === 'inspecting' &&
+                  selectedMetadata && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUseSelectedInventoryItem(selectedMetadata.id)
+                      }
+                      className="ml-1 px-3 py-1.5 rounded-md bg-[#D4AF37] text-[#12100E] text-xs font-semibold hover:bg-[#e0bd42] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Use {selectedInventoryItem.shortLabel} Here
+                    </button>
+                  )}
               </div>
 
-              {/* Right: Progressive Hint Button */}
               <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={onCycleHint}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#221C18] border border-[#D4AF37]/40 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#12100E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#221C18] border border-[#D4AF37]/45 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#12100E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <HelpCircle className="w-4 h-4" />
                   <span>
                     {snapshot.activeHintLevel === 0
-                      ? 'Request Hint (1/3)'
+                      ? 'Hint (1/3)'
                       : snapshot.activeHintLevel < 3
                         ? `Next Hint (${snapshot.activeHintLevel + 1}/3)`
                         : 'Close Hint'}

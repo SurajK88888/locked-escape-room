@@ -9,6 +9,7 @@ import { GameManager } from './game/GameManager';
 import { GameplayHUD } from './ui/GameplayHUD';
 import { PauseModal } from './ui/PauseModal';
 import { TitleScreenModal } from './ui/TitleScreenModal';
+import { VictoryModal } from './ui/VictoryModal';
 
 export default function App() {
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -61,15 +62,34 @@ export default function App() {
             snapshot={snapshot}
             hoveredMetadata={gm.getObjectMetadata(snapshot.hoveredObjectId)}
             selectedMetadata={gm.getObjectMetadata(snapshot.selectedObjectId)}
+            selectedInventoryItem={gm.getInventoryItemDefinition(
+              snapshot.selectedInventoryItemId,
+            )}
+            activeStageHint={gm.getActiveHint()}
             onSelectObject={(id) => gm.inspectObject(id)}
             onCloseInspection={() => gm.closeInspection()}
+            onResetRotation={() => gm.resetInspectedRotation()}
             onTogglePause={() => gm.togglePause()}
             onToggleMute={() => gm.toggleMute()}
             onToggleHudCollapsed={() => gm.toggleHudCollapsed()}
             onCycleHint={() => gm.cycleProgressiveHint()}
             onDismissHint={() => gm.dismissHint()}
-            onIncrementWheel={(idx) => gm.incrementCombinationWheel(idx)}
+            onIncrementWheel={(idx, delta) =>
+              gm.incrementCombinationWheel(idx, delta)
+            }
+            onConfirmCombination={() => gm.confirmCombination()}
+            onToggleBookshelfSymbol={(sym) => gm.toggleBookshelfSymbol(sym)}
+            onResetBookshelfSequence={() => gm.resetBookshelfSequence()}
+            onConfirmBookshelfSequence={() => gm.confirmBookshelfSequence()}
+            onRotateMechanicalRing={(rIdx) => gm.rotateMechanicalRing(rIdx, 45)}
+            onConfirmMechanicalAlignment={() => gm.confirmMechanicalAlignment()}
+            onUnlockExitDoor={() => gm.unlockExitDoor()}
             onToggleDrawer={() => gm.toggleDeskDrawer()}
+            onCollectItem={(itemId) => gm.collectWorldItem(itemId)}
+            onSelectInventoryItem={(itemId) => gm.selectInventoryItem(itemId)}
+            onUseSelectedInventoryItem={(targetId) =>
+              gm.useSelectedInventoryItemOnObject(targetId)
+            }
           />
 
           <PauseModal
@@ -79,6 +99,12 @@ export default function App() {
             onReturnToTitle={() => gm.setPhase('title')}
             onToggleMute={() => gm.toggleMute()}
             onChangeVolume={(v) => gm.setVolume(v)}
+          />
+
+          <VictoryModal
+            snapshot={snapshot}
+            onReplay={() => gm.startNewGame()}
+            onReturnToTitle={() => gm.setPhase('title')}
           />
         </>
       )}

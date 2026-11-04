@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CameraManager } from '../camera/CameraManager';
+import { BookshelfSymbolId } from '../core/types';
 import {
   BuiltRoomReferences,
   ForgottenRoomBuilder,
@@ -20,18 +21,30 @@ export class SceneManager {
   private frameId = 0;
   private isDisposed = false;
 
-  // Damped animation targets for interactive components
   private targetDrawerZ = 0.36;
   private targetBoxRotY = 0;
   private targetBoxRotX = 0;
+  private targetBoxLidAngle = 0;
+  private currentWheelDigits: [number, number, number, number] = [0, 0, 0, 0];
+  private isCombinationUnlocked = false;
   private targetWheelAngles: [number, number, number, number] = [0, 0, 0, 0];
+  private targetCabinetDoorAngle = 0;
+  private targetHiddenCoverX = 0;
+  private targetMechanicalAnglesRad: [number, number, number] = [
+    -THREE.MathUtils.degToRad(135),
+    -THREE.MathUtils.degToRad(225),
+    -THREE.MathUtils.degToRad(45),
+  ];
+  private targetExitDoorAngle = 0;
+  private activeBookshelfSequence: BookshelfSymbolId[] = [];
+  private isBookshelfSolved = false;
+
   private onFirstFrameRendered?: () => void;
   private hasRenderedFirstFrame = false;
 
   constructor(container: HTMLElement, onFirstFrameRendered?: () => void) {
     this.onFirstFrameRendered = onFirstFrameRendered;
 
-    // 1. Detect software WebGL per threejs skill specification
     this.isSoftwareGl = (() => {
       const probeCanvas = document.createElement('canvas');
       const gl = probeCanvas.getContext('webgl2');
@@ -62,7 +75,6 @@ export class SceneManager {
 
     container.appendChild(this.renderer.domElement);
 
-    // 2. Scene & Studio Environment Map (RoomEnvironment PMREM)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#12100E');
     this.scene.fog = new THREE.FogExp2('#12100E', 0.032);
@@ -76,13 +88,9 @@ export class SceneManager {
     this.scene.environmentIntensity = 0.55;
     pmremGenerator.dispose();
 
-    // 3. Camera
     this.cameraManager = new CameraManager(width, height);
-
-    // 4. Balanced 3-Point Warm/Cool Studio Lighting Rig
     this.setupLighting();
 
-    // 5. Build Procedural Study Room & Interactive Objects
     this.materialLibrary = new ProceduralMaterialLibrary(
       this.renderer,
       this.isSoftwareGl,
@@ -103,12 +111,10 @@ export class SceneManager {
   }
 
   private setupLighting(): void {
-    // Warm/Cool Hemisphere fill
     const hemiLight = new THREE.HemisphereLight(0xf3e5ab, 0x261c14, 0.72);
     hemiLight.position.set(0, 6, 0);
     this.scene.add(hemiLight);
 
-    // Main Warm Key Directional Light
     const keyLight = new THREE.DirectionalLight(0xffdfb0, 1.65);
     keyLight.position.set(4.8, 6.5, 4.5);
     keyLight.castShadow = !this.isSoftwareGl;
@@ -125,7 +131,6 @@ export class SceneManager {
     keyLight.shadow.normalBias = 0.02;
     this.scene.add(keyLight);
 
-    // Cool Rim / Fill Light from right-front to keep dark walnut readable
     const fillLight = new THREE.DirectionalLight(0x9ab4c9, 0.62);
     fillLight.position.set(-2.5, 3.8, 5.2);
     this.scene.add(fillLight);
@@ -135,16 +140,88 @@ export class SceneManager {
     this.targetDrawerZ = open ? 0.66 : 0.36;
   }
 
+  public setCombinationUnlocked(unlocked: boolean): void {
+    this.isCombinationUnlocked = unlocked;
+    this.targetBoxLidAngle = unlocked ? -Math.PI * 0.58 : 0;
+    this.materialLibrary.drawWheelReadoutCanvas(
+      this.roomRefs.wheelReadoutCanvas,
+      this.roomRefs.wheelReadoutTexture,
+      this.currentWheelDigits,
+      this.isCombinationUnlocked,
+    );
+  }
+
+  public setCabinetUnlocked(unlocked: boolean): void {
+    this.targetCabinetDoorAngle = unlocked ? Math.PI * 0.62 : 0;
+  }
+
+  public setBookshelfSolved(solved: boolean): void {
+    this.isBookshelfSolved = solved;
+    this.targetHiddenCoverX = solved ? -0.56 : 0;
+    this.materialLibrary.drawBookshelfStatusCanvas(
+      this.roomRefs.bookshelfStatusCanvas,
+      this.roomRefs.bookshelfStatusTexture,
+      this.activeBookshelfSequence,
+      this.isBookshelfSolved,
+    );
+  }
+
+  public setBookshelfSequence(seq: BookshelfSymbolId[]): void {
+    this.activeBookshelfSequence = [...seq];
+    this.materialLibrary.drawBookshelfStatusCanvas(
+      this.roomRefs.bookshelfStatusCanvas,
+      this.roomRefs.bookshelfStatusTexture,
+      this.activeBookshelfSequence,
+      this.isBookshelfSolved,
+    );
+  }
+
+  public setGearInserted(inserted: boolean): void {
+    this.roomRefs.insertedGearVisualGroup.visible = inserted;
+  }
+
+  public setMechanicalAngles(anglesDeg: [number, number, number]): void {
+    anglesDeg.forEach((deg, idx) => {
+      this.targetMechanicalAnglesRad[idx] = -THREE.MathUtils.degToRad(deg);
+    });
+  }
+
+  public setMechanicalSolved(solved: boolean, collectedFinalKey: boolean): void {
+    this.roomRefs.finalExitKeyMesh.visible = solved && !collectedFinalKey;
+  }
+
+  public setExitDoorUnlocked(unlocked: boolean): void {
+    this.roomRefs.insertedExitKeyGroup.visible = unlocked;
+    this.targetExitDoorAngle = unlocked ? -Math.PI * 0.48 : 0;
+  }
+
+  public syncCollectibleVisibility(
+    combinationUnlocked: boolean,
+    bookshelfSolved: boolean,
+    mechanicalSolved: boolean,
+    collectedWorldItemIds: string[],
+  ): void {
+    const collected = new Set(collectedWorldItemIds);
+    this.roomRefs.smallBrassKeyMesh.visible =
+      combinationUnlocked && !collected.has('small_brass_key');
+    this.roomRefs.symbolNoteMesh.visible =
+      combinationUnlocked && !collected.has('symbol_note');
+    this.roomRefs.mechanicalGearPickupMesh.visible =
+      bookshelfSolved && !collected.has('mechanical_component');
+    this.roomRefs.finalExitKeyMesh.visible =
+      mechanicalSolved && !collected.has('final_exit_key');
+  }
+
   public addInspectedBoxRotation(deltaYaw: number, deltaPitch: number): void {
     this.targetBoxRotY = THREE.MathUtils.clamp(
       this.targetBoxRotY + deltaYaw,
-      -Math.PI * 0.65,
-      Math.PI * 0.65,
+      -Math.PI * 0.75,
+      Math.PI * 0.75,
     );
     this.targetBoxRotX = THREE.MathUtils.clamp(
       this.targetBoxRotX + deltaPitch,
-      -0.35,
-      0.55,
+      -0.4,
+      0.6,
     );
   }
 
@@ -154,9 +231,16 @@ export class SceneManager {
   }
 
   public setCombinationWheels(digits: [number, number, number, number]): void {
+    this.currentWheelDigits = [...digits];
     digits.forEach((d, idx) => {
       this.targetWheelAngles[idx] = (d / 10) * Math.PI * 2;
     });
+    this.materialLibrary.drawWheelReadoutCanvas(
+      this.roomRefs.wheelReadoutCanvas,
+      this.roomRefs.wheelReadoutTexture,
+      this.currentWheelDigits,
+      this.isCombinationUnlocked,
+    );
   }
 
   private handleWindowResize = (): void => {
@@ -216,7 +300,6 @@ export class SceneManager {
   }
 
   private updateObjectAnimations(delta: number): void {
-    // 1. Sliding Top Desk Drawer
     const drawer = this.roomRefs.slidingTopDrawer;
     drawer.position.z = THREE.MathUtils.damp(
       drawer.position.z,
@@ -225,7 +308,6 @@ export class SceneManager {
       delta,
     );
 
-    // 2. Rotatable Combination Box during inspection
     const box = this.roomRefs.combinationBoxRotatable;
     box.rotation.y = THREE.MathUtils.damp(
       box.rotation.y,
@@ -240,7 +322,14 @@ export class SceneManager {
       delta,
     );
 
-    // 3. Combination Box Number Wheels
+    const lid = this.roomRefs.combinationLidPivot;
+    lid.rotation.x = THREE.MathUtils.damp(
+      lid.rotation.x,
+      this.targetBoxLidAngle,
+      7,
+      delta,
+    );
+
     this.roomRefs.combinationWheelMeshes.forEach((wheel, idx) => {
       wheel.rotation.x = THREE.MathUtils.damp(
         wheel.rotation.x,
@@ -249,6 +338,53 @@ export class SceneManager {
         delta,
       );
     });
+
+    this.roomRefs.bookshelfSymbolMeshes.forEach((medGroup, symId) => {
+      const isSelected = this.activeBookshelfSequence.includes(symId);
+      const targetZ = isSelected ? 0.242 : 0.26;
+      medGroup.position.z = THREE.MathUtils.damp(
+        medGroup.position.z,
+        targetZ,
+        12,
+        delta,
+      );
+    });
+
+    this.roomRefs.cabinetLeftDoorPivot.rotation.y = THREE.MathUtils.damp(
+      this.roomRefs.cabinetLeftDoorPivot.rotation.y,
+      -this.targetCabinetDoorAngle,
+      7,
+      delta,
+    );
+    this.roomRefs.cabinetRightDoorPivot.rotation.y = THREE.MathUtils.damp(
+      this.roomRefs.cabinetRightDoorPivot.rotation.y,
+      this.targetCabinetDoorAngle,
+      7,
+      delta,
+    );
+
+    this.roomRefs.hiddenCoverPanel.position.x = THREE.MathUtils.damp(
+      this.roomRefs.hiddenCoverPanel.position.x,
+      this.targetHiddenCoverX,
+      6,
+      delta,
+    );
+
+    this.roomRefs.mechanicalRingGroups.forEach((ringGrp, idx) => {
+      ringGrp.rotation.z = THREE.MathUtils.damp(
+        ringGrp.rotation.z,
+        this.targetMechanicalAnglesRad[idx],
+        10,
+        delta,
+      );
+    });
+
+    this.roomRefs.exitDoorPivot.rotation.y = THREE.MathUtils.damp(
+      this.roomRefs.exitDoorPivot.rotation.y,
+      this.targetExitDoorAngle,
+      5,
+      delta,
+    );
   }
 
   public dispose(): void {

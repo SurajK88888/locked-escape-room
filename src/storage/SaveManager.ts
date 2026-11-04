@@ -1,4 +1,4 @@
-import { SaveDataV1 } from '../core/types';
+import { BookshelfSymbolId, PuzzleId, SaveDataV1 } from '../core/types';
 import { YouTubePlayablesAdapter } from '../platform/YouTubePlayablesAdapter';
 
 const LOCAL_STORAGE_KEY = 'locked_escape_room_save_v1';
@@ -17,9 +17,18 @@ export class SaveManager {
       discoveredClueIds: [],
       inspectedObjectIds: [],
       inventoryItemIds: [],
+      collectedWorldItemIds: [],
       completedPuzzleIds: [],
       drawerOpen: false,
+      cabinetUnlocked: false,
       combinationWheels: [0, 0, 0, 0],
+      combinationUnlocked: false,
+      bookshelfSequence: [],
+      bookshelfSolved: false,
+      gearInserted: false,
+      mechanicalAngles: [135, 225, 45],
+      mechanicalSolved: false,
+      exitDoorUnlocked: false,
       hintsUsedCount: 0,
       elapsedSeconds: 0,
       lastSavedAt: new Date().toISOString(),
@@ -42,23 +51,64 @@ export class SaveManager {
       return null;
     }
 
+    const validSymbols = new Set<BookshelfSymbolId>(['sun', 'moon', 'hourglass', 'key']);
+    const bookshelfSequence = Array.isArray(candidate.bookshelfSequence)
+      ? candidate.bookshelfSequence.filter((s): s is BookshelfSymbolId =>
+          validSymbols.has(s as BookshelfSymbolId),
+        )
+      : [];
+
+    const mechanicalAngles: [number, number, number] =
+      Array.isArray(candidate.mechanicalAngles) &&
+      candidate.mechanicalAngles.length === 3
+        ? [
+            Number(candidate.mechanicalAngles[0]) || 0,
+            Number(candidate.mechanicalAngles[1]) || 0,
+            Number(candidate.mechanicalAngles[2]) || 0,
+          ]
+        : [135, 225, 45];
+
     return {
       schemaVersion: 1,
       currentLevelId: candidate.currentLevelId,
-      discoveredClueIds: candidate.discoveredClueIds.filter((x): x is string => typeof x === 'string'),
-      inspectedObjectIds: candidate.inspectedObjectIds.filter((x): x is string => typeof x === 'string'),
-      inventoryItemIds: candidate.inventoryItemIds.filter((x): x is string => typeof x === 'string'),
-      completedPuzzleIds: candidate.completedPuzzleIds.filter((x): x is string => typeof x === 'string'),
+      discoveredClueIds: candidate.discoveredClueIds.filter(
+        (x): x is string => typeof x === 'string',
+      ),
+      inspectedObjectIds: candidate.inspectedObjectIds.filter(
+        (x): x is string => typeof x === 'string',
+      ),
+      inventoryItemIds: candidate.inventoryItemIds.filter(
+        (x): x is string => typeof x === 'string',
+      ),
+      collectedWorldItemIds: Array.isArray(candidate.collectedWorldItemIds)
+        ? candidate.collectedWorldItemIds.filter(
+            (x): x is string => typeof x === 'string',
+          )
+        : [],
+      completedPuzzleIds: candidate.completedPuzzleIds.filter(
+        (x): x is PuzzleId => typeof x === 'string',
+      ),
       drawerOpen: Boolean(candidate.drawerOpen),
+      cabinetUnlocked: Boolean(candidate.cabinetUnlocked),
       combinationWheels: [
         Number(candidate.combinationWheels[0]) || 0,
         Number(candidate.combinationWheels[1]) || 0,
         Number(candidate.combinationWheels[2]) || 0,
         Number(candidate.combinationWheels[3]) || 0,
       ],
+      combinationUnlocked: Boolean(candidate.combinationUnlocked),
+      bookshelfSequence,
+      bookshelfSolved: Boolean(candidate.bookshelfSolved),
+      gearInserted: Boolean(candidate.gearInserted),
+      mechanicalAngles,
+      mechanicalSolved: Boolean(candidate.mechanicalSolved),
+      exitDoorUnlocked: Boolean(candidate.exitDoorUnlocked),
       hintsUsedCount: Number(candidate.hintsUsedCount) || 0,
       elapsedSeconds: Number(candidate.elapsedSeconds) || 0,
-      lastSavedAt: typeof candidate.lastSavedAt === 'string' ? candidate.lastSavedAt : new Date().toISOString(),
+      lastSavedAt:
+        typeof candidate.lastSavedAt === 'string'
+          ? candidate.lastSavedAt
+          : new Date().toISOString(),
     };
   }
 
@@ -68,7 +118,6 @@ export class SaveManager {
       lastSavedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(payload);
-    // Keep well within YouTube Playables 3 MiB save limit
     if (serialized.length > 512 * 1024) return;
 
     const savedToCloud = await this.platformAdapter.saveCloudData(serialized);

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { BookshelfSymbolId } from '../core/types';
+import { BOOKSHELF_SYMBOL_DEFINITIONS } from '../levels/forgottenRoomData';
 import { ProceduralMaterialLibrary } from '../scene/ProceduralMaterials';
 
 export interface BuiltRoomReferences {
@@ -6,8 +8,25 @@ export interface BuiltRoomReferences {
   interactiveGroups: Map<string, THREE.Object3D>;
   raycastMeshes: THREE.Object3D[];
   combinationBoxRotatable: THREE.Group;
+  combinationLidPivot: THREE.Group;
   combinationWheelMeshes: THREE.Mesh[];
+  wheelReadoutCanvas: HTMLCanvasElement;
+  wheelReadoutTexture: THREE.CanvasTexture;
+  smallBrassKeyMesh: THREE.Group;
+  symbolNoteMesh: THREE.Mesh;
+  bookshelfSymbolMeshes: Map<BookshelfSymbolId, THREE.Group>;
+  bookshelfStatusCanvas: HTMLCanvasElement;
+  bookshelfStatusTexture: THREE.CanvasTexture;
   slidingTopDrawer: THREE.Group;
+  cabinetLeftDoorPivot: THREE.Group;
+  cabinetRightDoorPivot: THREE.Group;
+  hiddenCoverPanel: THREE.Mesh;
+  mechanicalGearPickupMesh: THREE.Group;
+  insertedGearVisualGroup: THREE.Group;
+  mechanicalRingGroups: [THREE.Group, THREE.Group, THREE.Group];
+  finalExitKeyMesh: THREE.Group;
+  exitDoorPivot: THREE.Group;
+  insertedExitKeyGroup: THREE.Group;
   lampPointLight: THREE.PointLight;
 }
 
@@ -30,7 +49,9 @@ export class ForgottenRoomBuilder {
       interactiveGroups.set(id, group);
       group.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
-          child.userData.interactiveId = id;
+          if (!child.userData.interactiveId) {
+            child.userData.interactiveId = id;
+          }
           child.layers.enable(1);
           raycastMeshes.push(child);
         }
@@ -38,56 +59,102 @@ export class ForgottenRoomBuilder {
       rootGroup.add(group);
     };
 
-    // 1. Static Room Architectural Shell (Floor, North & West Walls, Wainscoting, Rug)
+    // 1. Static Room Architectural Shell
     this.buildRoomShell(rootGroup);
 
-    // 2. Main Wooden Exit Door (West Wall, front-left z = +1.35)
-    const exitDoor = this.buildExitDoor();
-    registerInteractive('exit_door', exitDoor);
+    // 2. Main Wooden Exit Door (Stage D)
+    const {
+      exitDoorGroup,
+      exitDoorPivot,
+      insertedExitKeyGroup,
+    } = this.buildExitDoor();
+    registerInteractive('exit_door', exitDoorGroup);
 
-    // 3. Decorative Architectural Painting (West Wall, back-left z = -0.85) — Clue III (4)
+    // 3. Decorative Architectural Painting (Clue III = 4)
     const painting = this.buildDecorativePainting();
     registerInteractive('decorative_painting', painting);
 
-    // 4. Antique Pendulum Wall Clock (North Wall, x = -1.1) — Clue I (2)
+    // 4. Antique Pendulum Wall Clock (Clue I = 2)
     const wallClock = this.buildWallClock();
     registerInteractive('wall_clock', wallClock);
 
-    // 5. Tall Walnut Bookshelf (North Wall, x = +1.45) — Clue II (7 crimson volumes)
-    const bookshelf = this.buildBookshelf();
-    registerInteractive('bookshelf', bookshelf);
+    // 5. Tall Walnut Bookshelf (Clue II = 7 + Stage B 4 Symbol Medallions)
+    const {
+      bookshelfGroup,
+      bookshelfSymbolMeshes,
+      bookshelfStatusCanvas,
+      bookshelfStatusTexture,
+    } = this.buildBookshelf();
+    registerInteractive('bookshelf', bookshelfGroup);
 
-    // 6. Concealed Wall Panel / Hidden Compartment (North Wall Wainscoting, x = +0.15)
-    const hiddenCompartment = this.buildHiddenCompartment();
-    registerInteractive('hidden_compartment', hiddenCompartment);
+    // 6. Concealed Wall Mechanism (Stage C 3-Ring Alignment + Collectible Gear & Exit Key)
+    const {
+      compartmentGroup,
+      hiddenCoverPanel,
+      mechanicalGearPickupMesh,
+      insertedGearVisualGroup,
+      mechanicalRingGroups,
+      finalExitKeyMesh,
+    } = this.buildHiddenCompartment();
+    registerInteractive('hidden_compartment', compartmentGroup);
 
-    // 7. Antique Walnut Study Desk (North-West quadrant, x = -1.45, z = -1.85)
+    // 7. Antique Walnut Study Desk
     const studyDesk = this.buildStudyDesk();
     registerInteractive('study_desk', studyDesk);
 
-    // 8. Study Desk Drawers (Interactive sliding top drawer + side drawers)
+    // 8. Study Desk Drawers (Sliding top drawer)
     const { drawersGroup, slidingTopDrawer } = this.buildDeskDrawers();
     registerInteractive('desk_drawers', drawersGroup);
 
-    // 9. Banker's Brass Table Lamp (On Desk left side) — Clue IV (1)
+    // 9. Banker's Brass Table Lamp (Clue IV = 1)
     const { lampGroup, lampPointLight } = this.buildTableLamp();
     registerInteractive('table_lamp', lampGroup);
 
-    // 10. Four-Digit Combination Box (On Desk right-center) — Stage A Puzzle (2741)
-    const { boxOuterGroup, boxInnerRotatable, wheelMeshes } = this.buildCombinationBox();
+    // 10. Four-Digit Combination Box (Stage A 2741 + Hinged Lid + Readout Window + Collectible Key & Symbol Note)
+    const {
+      boxOuterGroup,
+      boxInnerRotatable,
+      combinationLidPivot,
+      wheelMeshes,
+      wheelReadoutCanvas,
+      wheelReadoutTexture,
+      smallBrassKeyMesh,
+      symbolNoteMesh,
+    } = this.buildCombinationBox();
     registerInteractive('combination_box', boxOuterGroup);
 
-    // 11. Side Curio Cabinet (East Area, x = +2.55, z = +1.15)
-    const smallCabinet = this.buildSmallCabinet();
-    registerInteractive('small_cabinet', smallCabinet);
+    // 11. Side Curio Cabinet (Unlocked with Small Brass Key -> Stage C Alignment Schematic)
+    const {
+      cabinetGroup,
+      cabinetLeftDoorPivot,
+      cabinetRightDoorPivot,
+    } = this.buildSmallCabinet();
+    registerInteractive('small_cabinet', cabinetGroup);
 
     return {
       rootGroup,
       interactiveGroups,
       raycastMeshes,
       combinationBoxRotatable: boxInnerRotatable,
+      combinationLidPivot,
       combinationWheelMeshes: wheelMeshes,
+      wheelReadoutCanvas,
+      wheelReadoutTexture,
+      smallBrassKeyMesh,
+      symbolNoteMesh,
+      bookshelfSymbolMeshes,
+      bookshelfStatusCanvas,
+      bookshelfStatusTexture,
       slidingTopDrawer,
+      cabinetLeftDoorPivot,
+      cabinetRightDoorPivot,
+      hiddenCoverPanel,
+      mechanicalGearPickupMesh,
+      insertedGearVisualGroup,
+      mechanicalRingGroups,
+      finalExitKeyMesh,
+      exitDoorPivot,
+      insertedExitKeyGroup,
       lampPointLight,
     };
   }
@@ -95,22 +162,23 @@ export class ForgottenRoomBuilder {
   private buildRoomShell(root: THREE.Group): void {
     const shell = new THREE.Group();
 
-    // Parquet Floor (7m x 7m)
-    const floorGeo = new THREE.BoxGeometry(7.0, 0.16, 7.0);
-    const floorMesh = new THREE.Mesh(floorGeo, this.mats.parquetFloor);
+    const floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(7.0, 0.16, 7.0),
+      this.mats.parquetFloor,
+    );
     floorMesh.position.set(0, -0.08, 0);
     floorMesh.receiveShadow = !this.isSoftwareGl;
     shell.add(floorMesh);
 
-    // Persian Study Rug in center
-    const rugGeo = new THREE.PlaneGeometry(3.8, 2.9);
-    const rugMesh = new THREE.Mesh(rugGeo, this.mats.rugFabric);
+    const rugMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 2.9),
+      this.mats.rugFabric,
+    );
     rugMesh.rotation.x = -Math.PI / 2;
     rugMesh.position.set(0.1, 0.012, 0.15);
     rugMesh.receiveShadow = !this.isSoftwareGl;
     shell.add(rugMesh);
 
-    // North Back Wall (z = -3.4)
     const northWall = new THREE.Mesh(
       new THREE.BoxGeometry(7.0, 4.2, 0.2),
       this.mats.plasterWall,
@@ -119,7 +187,6 @@ export class ForgottenRoomBuilder {
     northWall.receiveShadow = !this.isSoftwareGl;
     shell.add(northWall);
 
-    // West Left Wall (x = -3.4)
     const westWall = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 4.2, 7.0),
       this.mats.plasterWall,
@@ -128,7 +195,6 @@ export class ForgottenRoomBuilder {
     westWall.receiveShadow = !this.isSoftwareGl;
     shell.add(westWall);
 
-    // Walnut Wainscoting panels on North & West walls (height 1.15m)
     const northWainscot = new THREE.Mesh(
       new THREE.BoxGeometry(6.9, 1.15, 0.06),
       this.mats.darkWalnut,
@@ -145,7 +211,6 @@ export class ForgottenRoomBuilder {
     westWainscot.receiveShadow = !this.isSoftwareGl;
     shell.add(westWainscot);
 
-    // Dado rail moulding
     const northDado = new THREE.Mesh(
       new THREE.BoxGeometry(6.92, 0.07, 0.09),
       this.mats.mediumWalnut,
@@ -160,7 +225,6 @@ export class ForgottenRoomBuilder {
     westDado.position.set(-3.27, 1.16, 0);
     shell.add(westDado);
 
-    // Crown Cornice Moulding
     const northCornice = new THREE.Mesh(
       new THREE.BoxGeometry(7.0, 0.14, 0.14),
       this.mats.darkWalnut,
@@ -178,97 +242,148 @@ export class ForgottenRoomBuilder {
     root.add(shell);
   }
 
-  private buildExitDoor(): THREE.Group {
-    const group = new THREE.Group();
-    group.position.set(-3.26, 0, 1.35);
+  private createKeyModel(scale = 1, bright = false): THREE.Group {
+    const keyGroup = new THREE.Group();
+    const mat = bright ? this.mats.brightGoldBrass : this.mats.antiqueBrass;
 
-    // Door architrave frame
+    const bow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.028 * scale, 0.006 * scale, 10, 20),
+      mat,
+    );
+    bow.rotation.x = Math.PI / 2;
+    bow.position.set(-0.045 * scale, 0, 0);
+    keyGroup.add(bow);
+
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        0.005 * scale,
+        0.005 * scale,
+        0.075 * scale,
+        12,
+      ),
+      mat,
+    );
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.set(0.01 * scale, 0, 0);
+    keyGroup.add(shaft);
+
+    const bit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018 * scale, 0.006 * scale, 0.022 * scale),
+      mat,
+    );
+    bit.position.set(0.032 * scale, 0, 0.012 * scale);
+    keyGroup.add(bit);
+
+    return keyGroup;
+  }
+
+  private buildExitDoor(): {
+    exitDoorGroup: THREE.Group;
+    exitDoorPivot: THREE.Group;
+    insertedExitKeyGroup: THREE.Group;
+  } {
+    const exitDoorGroup = new THREE.Group();
+    exitDoorGroup.position.set(-3.26, 0, 1.35);
+
     const frameTop = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.14, 1.38),
       this.mats.darkWalnut,
     );
     frameTop.position.set(0, 2.48, 0);
-    group.add(frameTop);
+    exitDoorGroup.add(frameTop);
 
     const frameLeft = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 2.55, 0.12),
       this.mats.darkWalnut,
     );
     frameLeft.position.set(0, 1.275, -0.63);
-    group.add(frameLeft);
+    exitDoorGroup.add(frameLeft);
 
     const frameRight = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 2.55, 0.12),
       this.mats.darkWalnut,
     );
     frameRight.position.set(0, 1.275, 0.63);
-    group.add(frameRight);
+    exitDoorGroup.add(frameRight);
 
-    // Main heavy walnut door leaf
+    const portalGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 2.38),
+      this.mats.warmFilament,
+    );
+    portalGlow.rotation.y = Math.PI / 2;
+    portalGlow.position.set(-0.02, 1.2, 0);
+    exitDoorGroup.add(portalGlow);
+
+    const exitDoorPivot = new THREE.Group();
+    exitDoorPivot.position.set(0.02, 0, 0.57);
+    exitDoorGroup.add(exitDoorPivot);
+
     const doorLeaf = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 2.4, 1.14),
       this.mats.mediumWalnut,
     );
-    doorLeaf.position.set(0.02, 1.2, 0);
+    doorLeaf.position.set(0, 1.2, -0.57);
     doorLeaf.castShadow = !this.isSoftwareGl;
-    group.add(doorLeaf);
+    exitDoorPivot.add(doorLeaf);
 
-    // 4 Recessed Moulding Panels
     const panelOffsets = [
-      { y: 1.78, z: -0.26, h: 0.72 },
-      { y: 1.78, z: 0.26, h: 0.72 },
-      { y: 0.72, z: -0.26, h: 0.82 },
-      { y: 0.72, z: 0.26, h: 0.82 },
+      { y: 1.78, z: -0.83, h: 0.72 },
+      { y: 1.78, z: -0.31, h: 0.72 },
+      { y: 0.72, z: -0.83, h: 0.82 },
+      { y: 0.72, z: -0.31, h: 0.82 },
     ];
     panelOffsets.forEach((p) => {
       const panel = new THREE.Mesh(
         new THREE.BoxGeometry(0.03, p.h, 0.36),
         this.mats.darkWalnut,
       );
-      panel.position.set(0.055, p.y, p.z);
-      group.add(panel);
+      panel.position.set(0.035, p.y, p.z);
+      exitDoorPivot.add(panel);
     });
 
-    // Brass Mortise Lock Plate & Lever Handle
     const lockPlate = new THREE.Mesh(
       new THREE.BoxGeometry(0.025, 0.28, 0.08),
       this.mats.antiqueBrass,
     );
-    lockPlate.position.set(0.07, 1.12, -0.44);
-    group.add(lockPlate);
+    lockPlate.position.set(0.05, 1.12, -1.01);
+    exitDoorPivot.add(lockPlate);
 
     const handleSpindle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.02, 0.02, 0.09, 16),
       this.mats.antiqueBrass,
     );
     handleSpindle.rotation.z = Math.PI / 2;
-    handleSpindle.position.set(0.1, 1.16, -0.44);
-    group.add(handleSpindle);
+    handleSpindle.position.set(0.08, 1.16, -1.01);
+    exitDoorPivot.add(handleSpindle);
 
     const handleLever = new THREE.Mesh(
       new THREE.BoxGeometry(0.025, 0.03, 0.14),
       this.mats.antiqueBrass,
     );
-    handleLever.position.set(0.135, 1.16, -0.39);
-    group.add(handleLever);
+    handleLever.position.set(0.115, 1.16, -0.96);
+    exitDoorPivot.add(handleLever);
 
-    // Keyhole cylinder detail
     const keyhole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.016, 0.016, 0.03, 12),
       this.mats.agedIron,
     );
     keyhole.rotation.z = Math.PI / 2;
-    keyhole.position.set(0.075, 1.04, -0.44);
-    group.add(keyhole);
+    keyhole.position.set(0.055, 1.04, -1.01);
+    exitDoorPivot.add(keyhole);
 
-    return group;
+    const insertedExitKeyGroup = this.createKeyModel(1.3, true);
+    insertedExitKeyGroup.position.set(0.11, 1.04, -1.01);
+    insertedExitKeyGroup.rotation.y = Math.PI;
+    insertedExitKeyGroup.visible = false;
+    exitDoorPivot.add(insertedExitKeyGroup);
+
+    return { exitDoorGroup, exitDoorPivot, insertedExitKeyGroup };
   }
 
   private buildDecorativePainting(): THREE.Group {
     const group = new THREE.Group();
     group.position.set(-3.26, 2.35, -0.85);
 
-    // Outer gilt frame
     const frameOuter = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 1.12, 1.44),
       this.mats.antiqueBrass,
@@ -276,7 +391,6 @@ export class ForgottenRoomBuilder {
     frameOuter.castShadow = !this.isSoftwareGl;
     group.add(frameOuter);
 
-    // Dark walnut inner liner
     const frameInner = new THREE.Mesh(
       new THREE.BoxGeometry(0.085, 0.94, 1.26),
       this.mats.darkWalnut,
@@ -284,7 +398,6 @@ export class ForgottenRoomBuilder {
     frameInner.position.set(0.01, 0, 0);
     group.add(frameInner);
 
-    // Painted Canvas (4 columns + Clue III)
     const canvasMat = this.mats.createPaintingCanvasMaterial();
     const canvasMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(1.18, 0.86),
@@ -294,7 +407,6 @@ export class ForgottenRoomBuilder {
     canvasMesh.position.set(0.056, 0, 0);
     group.add(canvasMesh);
 
-    // Brass Picture Light Bar mounted above frame
     const lightArm = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.03, 0.04),
       this.mats.antiqueBrass,
@@ -317,7 +429,6 @@ export class ForgottenRoomBuilder {
     const group = new THREE.Group();
     group.position.set(-1.1, 2.55, -3.22);
 
-    // Regulator Walnut Case
     const caseBack = new THREE.Mesh(
       new THREE.BoxGeometry(0.68, 1.28, 0.16),
       this.mats.darkWalnut,
@@ -325,7 +436,6 @@ export class ForgottenRoomBuilder {
     caseBack.castShadow = !this.isSoftwareGl;
     group.add(caseBack);
 
-    // Crown pediment on clock
     const crown = new THREE.Mesh(
       new THREE.BoxGeometry(0.76, 0.1, 0.22),
       this.mats.mediumWalnut,
@@ -340,7 +450,6 @@ export class ForgottenRoomBuilder {
     baseSkirt.position.set(0, -0.66, 0.02);
     group.add(baseSkirt);
 
-    // Brass Bezel & Clock Dial (Hands at 2:00 + Clue I)
     const bezel = new THREE.Mesh(
       new THREE.CylinderGeometry(0.27, 0.27, 0.05, 32),
       this.mats.antiqueBrass,
@@ -350,14 +459,10 @@ export class ForgottenRoomBuilder {
     group.add(bezel);
 
     const dialMat = this.mats.createClockFaceMaterial();
-    const dial = new THREE.Mesh(
-      new THREE.CircleGeometry(0.24, 32),
-      dialMat,
-    );
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.24, 32), dialMat);
     dial.position.set(0, 0.26, 0.118);
     group.add(dial);
 
-    // Lower pendulum chamber & brass pendulum bob
     const pendulumRod = new THREE.Mesh(
       new THREE.BoxGeometry(0.02, 0.42, 0.01),
       this.mats.antiqueBrass,
@@ -373,7 +478,6 @@ export class ForgottenRoomBuilder {
     pendulumBob.position.set(0, -0.36, 0.07);
     group.add(pendulumBob);
 
-    // Glass front window over pendulum
     const glassPane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.46, 0.48),
       this.mats.clearGlass,
@@ -385,11 +489,15 @@ export class ForgottenRoomBuilder {
     return group;
   }
 
-  private buildBookshelf(): THREE.Group {
+  private buildBookshelf(): {
+    bookshelfGroup: THREE.Group;
+    bookshelfSymbolMeshes: Map<BookshelfSymbolId, THREE.Group>;
+    bookshelfStatusCanvas: HTMLCanvasElement;
+    bookshelfStatusTexture: THREE.CanvasTexture;
+  } {
     const group = new THREE.Group();
     group.position.set(1.45, 0, -3.02);
 
-    // Outer bookcase carcass
     const backPanel = new THREE.Mesh(
       new THREE.BoxGeometry(1.76, 3.3, 0.06),
       this.mats.darkWalnut,
@@ -413,7 +521,6 @@ export class ForgottenRoomBuilder {
     rightSide.castShadow = !this.isSoftwareGl;
     group.add(rightSide);
 
-    // 5 Horizontal Shelves
     const shelfHeights = [0.18, 0.88, 1.56, 2.24, 2.92, 3.28];
     shelfHeights.forEach((y) => {
       const shelf = new THREE.Mesh(
@@ -424,10 +531,9 @@ export class ForgottenRoomBuilder {
       group.add(shelf);
     });
 
-    // Eye-level Shelf (y = 1.56): 7 Distinct Crimson-and-Gold Volumes (Clue II = 7)
+    // 7 Crimson Collector Volumes (Clue II = 7)
     const crimsonStartX = -0.62;
     for (let i = 0; i < 7; i++) {
-      const bookGroup = new THREE.Group();
       const bx = crimsonStartX + i * 0.11;
       const bh = 0.44 + (i % 2) * 0.03;
 
@@ -436,36 +542,31 @@ export class ForgottenRoomBuilder {
         this.mats.crimsonBookCloth,
       );
       spine.position.set(bx, 1.585 + bh / 2, 0.02);
-      bookGroup.add(spine);
+      group.add(spine);
 
-      // Gold foil spine band
       const goldBand = new THREE.Mesh(
         new THREE.BoxGeometry(0.088, 0.035, 0.325),
         this.mats.antiqueBrass,
       );
       goldBand.position.set(bx, 1.585 + bh * 0.72, 0.02);
-      bookGroup.add(goldBand);
-
-      group.add(bookGroup);
+      group.add(goldBand);
     }
 
-    // Brass Index Plaque stamped "CLUE II · 7" next to the 7 crimson volumes
-    const plaqueMat = this.mats.createBrassPlaqueMaterial('II · VII VOLS');
+    const plaqueMat = this.mats.createBrassPlaqueMaterial('CLUE II = 7 BOOKS');
     const plaqueMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.34, 0.13),
+      new THREE.PlaneGeometry(0.42, 0.14),
       plaqueMat,
     );
-    plaqueMesh.position.set(0.42, 1.82, 0.18);
+    plaqueMesh.position.set(0.44, 1.82, 0.19);
     group.add(plaqueMesh);
 
     const plaqueBacking = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 0.15, 0.04),
+      new THREE.BoxGeometry(0.44, 0.16, 0.04),
       this.mats.antiqueBrass,
     );
-    plaqueBacking.position.set(0.42, 1.82, 0.155);
+    plaqueBacking.position.set(0.44, 1.82, 0.165);
     group.add(plaqueBacking);
 
-    // Other decorative volumes on upper and lower shelves
     const otherShelves = [0.88, 2.24];
     otherShelves.forEach((sy, sIdx) => {
       for (let b = 0; b < 9; b++) {
@@ -481,59 +582,207 @@ export class ForgottenRoomBuilder {
       }
     });
 
-    // Brass Symbol Mechanism Trim Bar on shelf 3
-    const symbolBar = new THREE.Mesh(
-      new THREE.BoxGeometry(1.64, 0.06, 0.03),
-      this.mats.antiqueBrass,
+    // Live 3D Sequence Status Bar above the 4 Symbol Medallions
+    const {
+      canvas: bookshelfStatusCanvas,
+      texture: bookshelfStatusTexture,
+      material: bookshelfStatusMat,
+    } = this.mats.createBookshelfStatusCanvas();
+    this.mats.drawBookshelfStatusCanvas(
+      bookshelfStatusCanvas,
+      bookshelfStatusTexture,
+      [],
+      false,
     );
-    symbolBar.position.set(0, 1.56, 0.235);
+
+    const statusBarPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.18, 0.24),
+      bookshelfStatusMat,
+    );
+    statusBarPlane.position.set(0, 2.12, 0.24);
+    group.add(statusBarPlane);
+
+    // Stage B Mechanism Trim Bar + 4 Upright Front-Facing Brass Symbol Medallions
+    const symbolBar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.64, 0.18, 0.04),
+      this.mats.darkWalnut,
+    );
+    symbolBar.position.set(0, 1.5, 0.235);
     group.add(symbolBar);
 
-    return group;
+    const bookshelfSymbolMeshes = new Map<BookshelfSymbolId, THREE.Group>();
+    const displayOrder: BookshelfSymbolId[] = ['hourglass', 'sun', 'key', 'moon'];
+    const xOffsets = [-0.48, -0.16, 0.16, 0.48];
+
+    displayOrder.forEach((symId, idx) => {
+      const def = BOOKSHELF_SYMBOL_DEFINITIONS.find((d) => d.id === symId)!;
+      const medGroup = new THREE.Group();
+      medGroup.position.set(xOffsets[idx], 1.5, 0.26);
+
+      // Brass rim cylinder
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.082, 0.082, 0.024, 28),
+        this.mats.antiqueBrass,
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.userData.bookshelfSymbol = symId;
+      medGroup.add(rim);
+
+      // Upright front-facing symbol face (CircleGeometry faces +Z with upright UVs)
+      const faceMat = this.mats.createSymbolMedallionMaterial(symId, def.glyph);
+      const faceDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.075, 28),
+        faceMat,
+      );
+      faceDisc.position.set(0, 0, 0.014);
+      faceDisc.userData.bookshelfSymbol = symId;
+      medGroup.add(faceDisc);
+
+      group.add(medGroup);
+      bookshelfSymbolMeshes.set(symId, medGroup);
+    });
+
+    return {
+      bookshelfGroup: group,
+      bookshelfSymbolMeshes,
+      bookshelfStatusCanvas,
+      bookshelfStatusTexture,
+    };
   }
 
-  private buildHiddenCompartment(): THREE.Group {
+  private buildHiddenCompartment(): {
+    compartmentGroup: THREE.Group;
+    hiddenCoverPanel: THREE.Mesh;
+    mechanicalGearPickupMesh: THREE.Group;
+    insertedGearVisualGroup: THREE.Group;
+    mechanicalRingGroups: [THREE.Group, THREE.Group, THREE.Group];
+    finalExitKeyMesh: THREE.Group;
+  } {
     const group = new THREE.Group();
-    group.position.set(0.15, 0.92, -3.24);
+    group.position.set(0.15, 0.94, -3.24);
 
-    // Recessed Wainscoting Frame
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.56, 0.05),
-      this.mats.mediumWalnut,
+      new THREE.BoxGeometry(0.62, 0.62, 0.08),
+      this.mats.darkWalnut,
     );
     group.add(frame);
 
-    // Inner sliding panel with brass planetary ring
-    const innerPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.46, 0.06),
-      this.mats.darkWalnut,
-    );
-    innerPanel.position.set(0, 0, 0.01);
-    group.add(innerPanel);
-
-    const brassRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.11, 0.16, 28),
-      this.mats.antiqueBrass,
-    );
-    brassRing.position.set(0, 0, 0.045);
-    group.add(brassRing);
-
-    const centerSocket = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 0.04, 16),
+    const backPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.52, 0.02),
       this.mats.agedIron,
     );
-    centerSocket.rotation.x = Math.PI / 2;
-    centerSocket.position.set(0, 0, 0.035);
-    group.add(centerSocket);
+    backPlate.position.set(0, 0, 0.02);
+    group.add(backPlate);
 
-    return group;
+    const markNorth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.022, 0.04, 0.02),
+      this.mats.brightGoldBrass,
+    );
+    markNorth.position.set(0, 0.23, 0.04);
+    group.add(markNorth);
+
+    const markEast = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.022, 0.02),
+      this.mats.brightGoldBrass,
+    );
+    markEast.position.set(0.23, 0, 0.04);
+    group.add(markEast);
+
+    const markSouth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.022, 0.04, 0.02),
+      this.mats.brightGoldBrass,
+    );
+    markSouth.position.set(0, -0.23, 0.04);
+    group.add(markSouth);
+
+    const createAstrolabeRing = (
+      innerR: number,
+      outerR: number,
+      ringIndex: number,
+    ): THREE.Group => {
+      const ringGroup = new THREE.Group();
+      ringGroup.position.set(0, 0, 0.042 + ringIndex * 0.008);
+
+      const ringMesh = new THREE.Mesh(
+        new THREE.RingGeometry(innerR, outerR, 32),
+        this.mats.antiqueBrass,
+      );
+      ringMesh.userData.mechanicalRingIndex = ringIndex;
+      ringGroup.add(ringMesh);
+
+      const pointer = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, (outerR - innerR) * 1.35, 0.02),
+        this.mats.brightGoldBrass,
+      );
+      pointer.position.set(0, (innerR + outerR) / 2, 0.008);
+      pointer.userData.mechanicalRingIndex = ringIndex;
+      ringGroup.add(pointer);
+
+      return ringGroup;
+    };
+
+    const outerRing = createAstrolabeRing(0.155, 0.205, 0);
+    const middleRing = createAstrolabeRing(0.1, 0.145, 1);
+    const innerRing = createAstrolabeRing(0.045, 0.09, 2);
+
+    group.add(outerRing);
+    group.add(middleRing);
+    group.add(innerRing);
+
+    const insertedGearVisualGroup = new THREE.Group();
+    insertedGearVisualGroup.position.set(0, 0, 0.055);
+    const hubGear = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, 0.025, 16),
+      this.mats.brightGoldBrass,
+    );
+    hubGear.rotation.x = Math.PI / 2;
+    insertedGearVisualGroup.add(hubGear);
+    insertedGearVisualGroup.visible = false;
+    group.add(insertedGearVisualGroup);
+
+    const mechanicalGearPickupMesh = new THREE.Group();
+    mechanicalGearPickupMesh.position.set(-0.16, -0.18, 0.06);
+    const gearDisk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.022, 18),
+      this.mats.brightGoldBrass,
+    );
+    gearDisk.rotation.x = Math.PI / 2;
+    gearDisk.userData.collectibleItemId = 'mechanical_component';
+    mechanicalGearPickupMesh.add(gearDisk);
+    group.add(mechanicalGearPickupMesh);
+
+    const finalExitKeyMesh = this.createKeyModel(1.2, true);
+    finalExitKeyMesh.rotation.x = Math.PI / 2;
+    finalExitKeyMesh.position.set(0.12, -0.18, 0.065);
+    finalExitKeyMesh.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        c.userData.collectibleItemId = 'final_exit_key';
+      }
+    });
+    finalExitKeyMesh.visible = false;
+    group.add(finalExitKeyMesh);
+
+    const hiddenCoverPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.54, 0.03),
+      this.mats.mediumWalnut,
+    );
+    hiddenCoverPanel.position.set(0, 0, 0.075);
+    group.add(hiddenCoverPanel);
+
+    return {
+      compartmentGroup: group,
+      hiddenCoverPanel,
+      mechanicalGearPickupMesh,
+      insertedGearVisualGroup,
+      mechanicalRingGroups: [outerRing, middleRing, innerRing],
+      finalExitKeyMesh,
+    };
   }
 
   private buildStudyDesk(): THREE.Group {
     const group = new THREE.Group();
     group.position.set(-1.45, 0, -1.85);
 
-    // Desktop Slab (1.85m wide x 0.95m deep at y = 0.92m)
     const desktop = new THREE.Mesh(
       new THREE.BoxGeometry(1.86, 0.07, 0.96),
       this.mats.mediumWalnut,
@@ -543,7 +792,6 @@ export class ForgottenRoomBuilder {
     desktop.receiveShadow = !this.isSoftwareGl;
     group.add(desktop);
 
-    // Hunter-Green Leather Writing Blotter
     const blotter = new THREE.Mesh(
       new THREE.BoxGeometry(1.12, 0.015, 0.64),
       this.mats.hunterLeather,
@@ -552,7 +800,6 @@ export class ForgottenRoomBuilder {
     blotter.receiveShadow = !this.isSoftwareGl;
     group.add(blotter);
 
-    // 4 Turned Walnut Legs
     const legCoords = [
       [-0.84, -0.4],
       [0.84, -0.4],
@@ -568,7 +815,6 @@ export class ForgottenRoomBuilder {
       leg.castShadow = !this.isSoftwareGl;
       group.add(leg);
 
-      // Brass foot ferrule
       const ferrule = new THREE.Mesh(
         new THREE.CylinderGeometry(0.035, 0.033, 0.07, 16),
         this.mats.antiqueBrass,
@@ -577,7 +823,6 @@ export class ForgottenRoomBuilder {
       group.add(ferrule);
     });
 
-    // Desk Apron Frame
     const backApron = new THREE.Mesh(
       new THREE.BoxGeometry(1.72, 0.18, 0.04),
       this.mats.darkWalnut,
@@ -595,7 +840,6 @@ export class ForgottenRoomBuilder {
     const drawersGroup = new THREE.Group();
     drawersGroup.position.set(-1.45, 0, -1.85);
 
-    // Center Sliding Top Drawer
     const slidingTopDrawer = new THREE.Group();
     slidingTopDrawer.position.set(0, 0.8, 0.36);
 
@@ -613,9 +857,8 @@ export class ForgottenRoomBuilder {
     drawerTray.position.set(0, -0.01, -0.15);
     slidingTopDrawer.add(drawerTray);
 
-    // Parchment note sheet visible inside drawer when slid open
     const innerNote = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.24, 0.18),
+      new THREE.PlaneGeometry(0.28, 0.19),
       this.mats.parchmentPaper,
     );
     innerNote.rotation.x = -Math.PI / 2;
@@ -632,7 +875,6 @@ export class ForgottenRoomBuilder {
 
     drawersGroup.add(slidingTopDrawer);
 
-    // Left and Right Drawer Fronts
     [-0.56, 0.56].forEach((dx) => {
       const sideDrawer = new THREE.Mesh(
         new THREE.BoxGeometry(0.38, 0.14, 0.04),
@@ -659,7 +901,6 @@ export class ForgottenRoomBuilder {
     const lampGroup = new THREE.Group();
     lampGroup.position.set(-1.95, 0.96, -2.02);
 
-    // Weighted Stepped Brass Base
     const baseBottom = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.16, 0.04, 24),
       this.mats.antiqueBrass,
@@ -674,17 +915,15 @@ export class ForgottenRoomBuilder {
     baseStep.position.set(0, 0.06, 0);
     lampGroup.add(baseStep);
 
-    // Engraved Clue IV Plaque on the front of the lamp pedestal (Clue IV = 1)
-    const lampPlaqueMat = this.mats.createBrassPlaqueMaterial('IV · LAMP 1');
+    const lampPlaqueMat = this.mats.createBrassPlaqueMaterial('CLUE IV = 1');
     const lampPlaque = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.18, 0.065),
+      new THREE.PlaneGeometry(0.22, 0.08),
       lampPlaqueMat,
     );
     lampPlaque.rotation.x = -0.35;
-    lampPlaque.position.set(0, 0.065, 0.135);
+    lampPlaque.position.set(0, 0.075, 0.14);
     lampGroup.add(lampPlaque);
 
-    // Brass Stem & Yoke
     const stem = new THREE.Mesh(
       new THREE.CylinderGeometry(0.022, 0.026, 0.38, 16),
       this.mats.antiqueBrass,
@@ -692,7 +931,6 @@ export class ForgottenRoomBuilder {
     stem.position.set(0, 0.25, 0);
     lampGroup.add(stem);
 
-    // Emerald Glass Banker's Shade
     const shade = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.16, 0.28, 20, 1, false, 0, Math.PI),
       this.mats.emeraldGlass,
@@ -702,7 +940,6 @@ export class ForgottenRoomBuilder {
     shade.position.set(0, 0.42, 0.02);
     lampGroup.add(shade);
 
-    // Warm Glowing Filament Bulb inside shade
     const bulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.045, 16, 16),
       this.mats.warmFilament,
@@ -710,7 +947,6 @@ export class ForgottenRoomBuilder {
     bulb.position.set(0, 0.39, 0.03);
     lampGroup.add(bulb);
 
-    // Practical Warm PointLight illuminating the desk & study
     const lampPointLight = new THREE.PointLight(0xffb85c, 2.6, 5.5, 1.6);
     lampPointLight.position.set(0, 0.36, 0.06);
     lampGroup.add(lampPointLight);
@@ -721,7 +957,12 @@ export class ForgottenRoomBuilder {
   private buildCombinationBox(): {
     boxOuterGroup: THREE.Group;
     boxInnerRotatable: THREE.Group;
+    combinationLidPivot: THREE.Group;
     wheelMeshes: THREE.Mesh[];
+    wheelReadoutCanvas: HTMLCanvasElement;
+    wheelReadoutTexture: THREE.CanvasTexture;
+    smallBrassKeyMesh: THREE.Group;
+    symbolNoteMesh: THREE.Mesh;
   } {
     const boxOuterGroup = new THREE.Group();
     boxOuterGroup.position.set(-1.18, 1.06, -1.78);
@@ -729,83 +970,131 @@ export class ForgottenRoomBuilder {
     const boxInnerRotatable = new THREE.Group();
     boxOuterGroup.add(boxInnerRotatable);
 
-    // Main Walnut Lockbox Body
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.16, 0.28),
+      new THREE.BoxGeometry(0.44, 0.14, 0.3),
       this.mats.darkWalnut,
     );
+    body.position.set(0, -0.01, 0);
     body.castShadow = !this.isSoftwareGl;
     boxInnerRotatable.add(body);
 
-    // Beveled Lid
+    const velvetBed = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.4, 0.26),
+      this.mats.hunterLeather,
+    );
+    velvetBed.rotation.x = -Math.PI / 2;
+    velvetBed.position.set(0, 0.062, 0);
+    boxInnerRotatable.add(velvetBed);
+
+    const smallBrassKeyMesh = this.createKeyModel(0.95, true);
+    smallBrassKeyMesh.position.set(-0.09, 0.072, 0.01);
+    smallBrassKeyMesh.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        c.userData.collectibleItemId = 'small_brass_key';
+      }
+    });
+    boxInnerRotatable.add(smallBrassKeyMesh);
+
+    const symbolNoteMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 0.008, 0.12),
+      this.mats.parchmentPaper,
+    );
+    symbolNoteMesh.position.set(0.08, 0.068, 0.01);
+    symbolNoteMesh.rotation.y = 0.18;
+    symbolNoteMesh.userData.collectibleItemId = 'symbol_note';
+    boxInnerRotatable.add(symbolNoteMesh);
+
+    const combinationLidPivot = new THREE.Group();
+    combinationLidPivot.position.set(0, 0.065, -0.15);
+    boxInnerRotatable.add(combinationLidPivot);
+
     const lid = new THREE.Mesh(
-      new THREE.BoxGeometry(0.43, 0.05, 0.29),
+      new THREE.BoxGeometry(0.45, 0.05, 0.31),
       this.mats.mediumWalnut,
     );
-    lid.position.set(0, 0.105, 0);
-    boxInnerRotatable.add(lid);
+    lid.position.set(0, 0.025, 0.15);
+    combinationLidPivot.add(lid);
 
-    // Brass Top Inlay Plate engraved "I · II · III · IV"
-    const inlayMat = this.mats.createBrassPlaqueMaterial('I · II · III · IV');
-    const inlayPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.32, 0.11),
-      inlayMat,
+    // Large, High-Contrast 4-Digit Readout Window right on top of the Box Lid!
+    const {
+      canvas: wheelReadoutCanvas,
+      texture: wheelReadoutTexture,
+      material: wheelReadoutMat,
+    } = this.mats.createWheelReadoutCanvas();
+    this.mats.drawWheelReadoutCanvas(
+      wheelReadoutCanvas,
+      wheelReadoutTexture,
+      [0, 0, 0, 0],
+      false,
     );
-    inlayPlane.rotation.x = -Math.PI / 2;
-    inlayPlane.position.set(0, 0.132, -0.02);
-    boxInnerRotatable.add(inlayPlane);
 
-    // Brass Lock Escutcheon Plate on top-front
+    const readoutPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.12),
+      wheelReadoutMat,
+    );
+    readoutPlane.rotation.x = -Math.PI / 2;
+    readoutPlane.position.set(0, 0.053, 0.09);
+    combinationLidPivot.add(readoutPlane);
+
     const dialPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.03, 0.11),
+      new THREE.BoxGeometry(0.38, 0.03, 0.11),
       this.mats.antiqueBrass,
     );
-    dialPlate.position.set(0, 0.125, 0.08);
-    boxInnerRotatable.add(dialPlate);
+    dialPlate.position.set(0, 0.045, 0.23);
+    combinationLidPivot.add(dialPlate);
 
-    // 4 Independently Rotatable Brass Number Wheels
     const wheelMeshes: THREE.Mesh[] = [];
     const wheelMat = this.mats.createNumberWheelMaterial();
-    const wheelOffsets = [-0.105, -0.035, 0.035, 0.105];
+    const wheelOffsets = [-0.115, -0.038, 0.038, 0.115];
 
     wheelOffsets.forEach((wx, idx) => {
       const wheel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.038, 0.038, 0.042, 24),
+        new THREE.CylinderGeometry(0.042, 0.042, 0.05, 32),
         wheelMat,
       );
       wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(wx, 0.132, 0.08);
+      wheel.position.set(wx, 0.055, 0.23);
       wheel.userData.wheelIndex = idx;
-      boxInnerRotatable.add(wheel);
+      combinationLidPivot.add(wheel);
       wheelMeshes.push(wheel);
     });
 
-    // Front Brass Clasp
     const clasp = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.09, 0.025),
       this.mats.antiqueBrass,
     );
-    clasp.position.set(0, 0.05, 0.148);
-    boxInnerRotatable.add(clasp);
+    clasp.position.set(0, -0.01, 0.308);
+    combinationLidPivot.add(clasp);
 
-    return { boxOuterGroup, boxInnerRotatable, wheelMeshes };
+    return {
+      boxOuterGroup,
+      boxInnerRotatable,
+      combinationLidPivot,
+      wheelMeshes,
+      wheelReadoutCanvas,
+      wheelReadoutTexture,
+      smallBrassKeyMesh,
+      symbolNoteMesh,
+    };
   }
 
-  private buildSmallCabinet(): THREE.Group {
+  private buildSmallCabinet(): {
+    cabinetGroup: THREE.Group;
+    cabinetLeftDoorPivot: THREE.Group;
+    cabinetRightDoorPivot: THREE.Group;
+  } {
     const group = new THREE.Group();
     group.position.set(2.55, 0, 1.15);
     group.rotation.y = -Math.PI / 2;
 
-    // Credenza Body
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.18, 0.92, 0.56),
+      new THREE.BoxGeometry(1.18, 0.92, 0.52),
       this.mats.darkWalnut,
     );
-    body.position.set(0, 0.52, 0);
+    body.position.set(0, 0.52, -0.02);
     body.castShadow = !this.isSoftwareGl;
     group.add(body);
 
-    // Top Slab
     const topSlab = new THREE.Mesh(
       new THREE.BoxGeometry(1.26, 0.06, 0.62),
       this.mats.mediumWalnut,
@@ -813,24 +1102,41 @@ export class ForgottenRoomBuilder {
     topSlab.position.set(0, 1.01, 0);
     group.add(topSlab);
 
-    // Double Doors & Brass Keyhole Escutcheon
-    [-0.27, 0.27].forEach((dx) => {
-      const door = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.74, 0.03),
-        this.mats.mediumWalnut,
-      );
-      door.position.set(dx, 0.52, 0.285);
-      group.add(door);
-    });
+    const blueprintMat = this.mats.createCabinetBlueprintMaterial();
+    const blueprintPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.78, 0.42),
+      blueprintMat,
+    );
+    blueprintPlane.position.set(0, 0.54, 0.245);
+    group.add(blueprintPlane);
+
+    const cabinetLeftDoorPivot = new THREE.Group();
+    cabinetLeftDoorPivot.position.set(-0.52, 0.52, 0.26);
+    const leftDoorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.74, 0.03),
+      this.mats.mediumWalnut,
+    );
+    leftDoorMesh.position.set(0.25, 0, 0);
+    cabinetLeftDoorPivot.add(leftDoorMesh);
+    group.add(cabinetLeftDoorPivot);
+
+    const cabinetRightDoorPivot = new THREE.Group();
+    cabinetRightDoorPivot.position.set(0.52, 0.52, 0.26);
+    const rightDoorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.74, 0.03),
+      this.mats.mediumWalnut,
+    );
+    rightDoorMesh.position.set(-0.25, 0, 0);
+    cabinetRightDoorPivot.add(rightDoorMesh);
 
     const lockPlate = new THREE.Mesh(
       new THREE.BoxGeometry(0.09, 0.18, 0.02),
       this.mats.antiqueBrass,
     );
-    lockPlate.position.set(0, 0.54, 0.305);
-    group.add(lockPlate);
+    lockPlate.position.set(-0.46, 0.02, 0.02);
+    cabinetRightDoorPivot.add(lockPlate);
+    group.add(cabinetRightDoorPivot);
 
-    // Decorative Brass Astrolabe Sphere on top of cabinet
     const standBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.09, 0.11, 0.04, 20),
       this.mats.antiqueBrass,
@@ -852,6 +1158,10 @@ export class ForgottenRoomBuilder {
     coreGlobe.position.set(0, 1.24, 0);
     group.add(coreGlobe);
 
-    return group;
+    return {
+      cabinetGroup: group,
+      cabinetLeftDoorPivot,
+      cabinetRightDoorPivot,
+    };
   }
 }

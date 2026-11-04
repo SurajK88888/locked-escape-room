@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BookshelfSymbolId } from '../core/types';
 
 export interface InteractionCallbacks {
   onHoverChange: (objectId: string | null) => void;
@@ -6,6 +7,9 @@ export interface InteractionCallbacks {
   onRotateInspectedDelta: (deltaX: number, deltaY: number) => void;
   onWheelIncrement: (wheelIndex: number) => void;
   onDrawerToggle: () => void;
+  onCollectItem: (itemId: string) => void;
+  onBookshelfSymbolClick: (symbolId: BookshelfSymbolId) => void;
+  onMechanicalRingClick: (ringIndex: 0 | 1 | 2) => void;
   canInteract: () => boolean;
   getInspectedObjectId: () => string | null;
 }
@@ -27,7 +31,6 @@ export class InteractionManager {
   private lastDragPos = { x: 0, y: 0 };
   private hasDragged = false;
 
-  // Saved original emissive states for clean highlight restoration
   private originalEmissiveMap = new Map<
     THREE.Material,
     { colorHex: number; intensity: number }
@@ -58,8 +61,10 @@ export class InteractionManager {
 
   private updatePointerNdc(clientX: number, clientY: number): void {
     const rect = this.domElement.getBoundingClientRect();
-    this.pointerNdc.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    this.pointerNdc.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    this.pointerNdc.x =
+      ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    this.pointerNdc.y =
+      -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
   }
 
   private onPointerDown = (e: PointerEvent): void => {
@@ -93,7 +98,6 @@ export class InteractionManager {
       }
     }
 
-    // Throttle hover raycasting to ~25Hz for smooth mobile & desktop performance
     const now = performance.now();
     if (now - this.lastHoverRaycastTime < 40) return;
     this.lastHoverRaycastTime = now;
@@ -102,8 +106,11 @@ export class InteractionManager {
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const hits = this.raycaster.intersectObjects(this.raycastMeshes, false);
 
-    if (hits.length > 0) {
-      const hitObj = hits[0].object;
+    // Filter out hidden meshes
+    const visibleHit = hits.find((h) => this.isObjectVisibleInHierarchy(h.object));
+
+    if (visibleHit) {
+      const hitObj = visibleHit.object;
       const interactiveId = hitObj.userData.interactiveId as string | undefined;
       this.setHoveredObject(interactiveId ?? null);
       this.domElement.style.cursor = interactiveId ? 'pointer' : 'default';
@@ -112,6 +119,15 @@ export class InteractionManager {
       this.domElement.style.cursor = 'default';
     }
   };
+
+  private isObjectVisibleInHierarchy(obj: THREE.Object3D | null): boolean {
+    let curr: THREE.Object3D | null = obj;
+    while (curr) {
+      if (!curr.visible) return false;
+      curr = curr.parent;
+    }
+    return true;
+  }
 
   private onPointerUp = (e: PointerEvent): void => {
     if (!this.isPointerDown) return;
@@ -123,14 +139,24 @@ export class InteractionManager {
     this.updatePointerNdc(e.clientX, e.clientY);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const hits = this.raycaster.intersectObjects(this.raycastMeshes, false);
+    const visibleHit = hits.find((h) => this.isObjectVisibleInHierarchy(h.object));
 
-    if (hits.length === 0) return;
+    if (!visibleHit) return;
 
-    const topHit = hits[0].object;
+    const topHit = visibleHit.object;
     const hitId = topHit.userData.interactiveId as string | undefined;
     const currentInspected = this.callbacks.getInspectedObjectId();
 
-    // If already inspecting the combination box and clicking a specific number wheel
+    // 1. Direct 3D Collectible Item Click/Tap
+    const collectibleId = topHit.userData.collectibleItemId as
+      | string
+      | undefined;
+    if (collectibleId && currentInspected) {
+      this.callbacks.onCollectItem(collectibleId);
+      return;
+    }
+
+    // 2. Combination Box Number Wheel Click/Tap in 3D
     if (
       currentInspected === 'combination_box' &&
       typeof topHit.userData.wheelIndex === 'number'
@@ -139,12 +165,35 @@ export class InteractionManager {
       return;
     }
 
-    // If already inspecting desk drawers and clicking the drawer
+    // 3. Bookshelf Symbol Medallion Click/Tap in 3D
+    if (
+      currentInspected === 'bookshelf' &&
+      typeof topHit.userData.bookshelfSymbol === 'string'
+    ) {
+      this.callbacks.onBookshelfSymbolClick(
+        topHit.userData.bookshelfSymbol as BookshelfSymbolId,
+      );
+      return;
+    }
+
+    // 4. Mechanical Alignment Ring Click/Tap in 3D
+    if (
+      currentInspected === 'hidden_compartment' &&
+      typeof topHit.userData.mechanicalRingIndex === 'number'
+    ) {
+      this.callbacks.onMechanicalRingClick(
+        topHit.userData.mechanicalRingIndex as 0 | 1 | 2,
+      );
+      return;
+    }
+
+    // 5. Desk Drawer Slide Click/Tap in 3D
     if (currentInspected === 'desk_drawers' && hitId === 'desk_drawers') {
       this.callbacks.onDrawerToggle();
       return;
     }
 
+    // 6. Standard Object Selection / Inspection Transition
     if (hitId) {
       this.callbacks.onSelectObject(hitId);
     }
@@ -170,13 +219,13 @@ export class InteractionManager {
     group.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const mats = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
 
       mats.forEach((mat) => {
         const stdMat = mat as THREE.MeshStandardMaterial;
         if (!stdMat.emissive) return;
-
-        // Do not overwrite the glowing lamp bulb filament
         if (stdMat.emissiveIntensity > 1.5) return;
 
         if (highlighted) {
