@@ -1,0 +1,6 @@
+{
+  "name": "LOCKED — Escape Room",
+  "description": "Every object hides a clue. Every clue brings you closer to freedom. A realistic 3D escape room puzzle and mystery game.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
