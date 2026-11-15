@@ -297,10 +297,15 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
         )}
 
         {hintText && (
-          <div className="relative pointer-events-auto w-full max-w-3xl mahogany-panel rounded-lg px-4 py-2.5 text-left flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="relative pointer-events-auto w-full max-w-3xl mahogany-panel rounded-lg px-4 py-2.5 text-left flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 animate-hint-panel overflow-hidden">
             <CornerRivets />
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <BrassGearEmblem className="w-5 h-5 shrink-0" />
+            <div
+              key={`${activeStageHint.id}-${snapshot.activeHintLevel}`}
+              className="flex items-center gap-2.5 min-w-0 flex-1 animate-hint-cycle"
+            >
+              <div className="shrink-0 animate-hint-gear">
+                <BrassGearEmblem className="w-5 h-5" />
+              </div>
               <div className="parchment-card rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium leading-snug flex-1">
                 <span className="font-bold uppercase tracking-wider text-[#4A2C0A] mr-1.5">
                   {activeStageHint.stageName} ({snapshot.activeHintLevel}/3):

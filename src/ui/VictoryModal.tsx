@@ -22,6 +22,25 @@ function formatDuration(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const VICTORY_DUST_MOTES = [
+  { left: '12%', top: '76%', size: 4, duration: '6.2s', delay: '0.1s' },
+  { left: '19%', top: '52%', size: 3, duration: '7.4s', delay: '1.1s' },
+  { left: '26%', top: '84%', size: 5, duration: '6.8s', delay: '0.5s' },
+  { left: '34%', top: '36%', size: 3, duration: '8.1s', delay: '1.8s' },
+  { left: '42%', top: '68%', size: 4, duration: '5.9s', delay: '0.8s' },
+  { left: '51%', top: '28%', size: 5, duration: '7.2s', delay: '2.2s' },
+  { left: '58%', top: '79%', size: 3, duration: '6.5s', delay: '1.4s' },
+  { left: '66%', top: '44%', size: 4, duration: '7.7s', delay: '0.3s' },
+  { left: '74%', top: '64%', size: 5, duration: '6.1s', delay: '1.9s' },
+  { left: '82%', top: '34%', size: 3, duration: '8.3s', delay: '0.7s' },
+  { left: '88%', top: '72%', size: 4, duration: '6.9s', delay: '2.5s' },
+  { left: '15%', top: '26%', size: 4, duration: '7.5s', delay: '1.6s' },
+  { left: '29%', top: '61%', size: 3, duration: '6.4s', delay: '2.8s' },
+  { left: '63%', top: '22%', size: 4, duration: '7.1s', delay: '0.9s' },
+  { left: '78%', top: '85%', size: 3, duration: '6.7s', delay: '1.2s' },
+  { left: '47%', top: '88%', size: 5, duration: '7.8s', delay: '0.4s' },
+];
+
 export const VictoryModal: React.FC<VictoryModalProps> = ({
   snapshot,
   onReplay,
@@ -53,8 +72,58 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 bg-[#120A06]/92 pointer-events-auto overflow-y-auto">
-      <div className="relative w-full max-w-lg rounded-xl mahogany-panel p-6 sm:p-7 my-auto">
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 bg-[#120A06]/78 pointer-events-auto overflow-y-auto">
+      {/* Subtle Atmospheric Sunbeams & Floating Golden Dust Motes */}
+      <div
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div
+          className="absolute -top-32 left-[8%] w-56 h-[140%] animate-victory-ray"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(255,244,200,0.34) 0%, rgba(229,193,88,0.12) 55%, rgba(212,175,55,0) 100%)',
+          }}
+        />
+        <div
+          className="absolute -top-32 left-[34%] w-72 h-[140%] animate-victory-ray"
+          style={{
+            animationDelay: '1.4s',
+            background:
+              'linear-gradient(180deg, rgba(255,244,200,0.26) 0%, rgba(229,193,88,0.09) 60%, rgba(212,175,55,0) 100%)',
+          }}
+        />
+        <div
+          className="absolute -top-32 left-[62%] w-52 h-[140%] animate-victory-ray"
+          style={{
+            animationDelay: '2.8s',
+            background:
+              'linear-gradient(180deg, rgba(255,244,200,0.22) 0%, rgba(229,193,88,0.08) 55%, rgba(212,175,55,0) 100%)',
+          }}
+        />
+
+        {VICTORY_DUST_MOTES.map((mote, idx) => (
+          <span
+            key={idx}
+            className="absolute rounded-full animate-victory-dust"
+            style={
+              {
+                left: mote.left,
+                top: mote.top,
+                width: `${mote.size}px`,
+                height: `${mote.size}px`,
+                background:
+                  'radial-gradient(circle, #FFF9DF 0%, #E5C158 55%, rgba(212,175,55,0) 100%)',
+                boxShadow: '0 0 8px rgba(255, 236, 170, 0.85)',
+                '--mote-duration': mote.duration,
+                '--mote-delay': mote.delay,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </div>
+
+      <div className="relative z-10 w-full max-w-lg rounded-xl mahogany-panel p-6 sm:p-7 my-auto animate-hint-panel">
         <CornerRivets />
 
         <div className="mb-5">

@@ -24,6 +24,9 @@ interface TitleScreenModalProps {
   onContinueGame: () => void;
   onToggleMute: () => void;
   onChangeVolume: (vol: number) => void;
+  onSimulatePlatformPauseResume: () => void;
+  onSimulatePlatformAudioToggle: () => void;
+  onRunPlatformCloudSaveTest: () => void;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -40,6 +43,9 @@ export const TitleScreenModal: React.FC<TitleScreenModalProps> = ({
   onContinueGame,
   onToggleMute,
   onChangeVolume,
+  onSimulatePlatformPauseResume,
+  onSimulatePlatformAudioToggle,
+  onRunPlatformCloudSaveTest,
 }) => {
   const [showSettings, setShowSettings] = useState(false);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
@@ -297,36 +303,98 @@ export const TitleScreenModal: React.FC<TitleScreenModalProps> = ({
             </div>
           </div>
 
-          {/* Optional Horizontal Settings Bar */}
+          {/* Optional Horizontal Settings & YouTube Playables Platform Test Suite Bar */}
           {showSettings && (
-            <div className="pt-3 border-t border-[#D4AF37]/25 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-3.5 py-2.5 rounded-lg mahogany-recessed">
-              <div className="flex items-center gap-3 flex-1">
-                <span className="text-xs font-semibold text-[#FCEBBE] whitespace-nowrap">
-                  Master Audio Volume
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={snapshot.audioMuted ? 0 : snapshot.audioVolume}
-                  onChange={(e) => onChangeVolume(parseFloat(e.target.value))}
-                  className="w-full max-w-xs accent-[#D4AF37] cursor-pointer"
-                />
-                <span className="text-xs font-mono tabular-nums text-[#E5C158] w-9 text-right">
-                  {snapshot.audioMuted
-                    ? '0%'
-                    : `${Math.round(snapshot.audioVolume * 100)}%`}
-                </span>
+            <div className="pt-3 border-t border-[#D4AF37]/25 flex flex-col gap-3 px-3.5 py-2.5 rounded-lg mahogany-recessed">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3 flex-1">
+                  <span className="text-xs font-semibold text-[#FCEBBE] whitespace-nowrap">
+                    Master Audio Volume
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={snapshot.audioMuted ? 0 : snapshot.audioVolume}
+                    onChange={(e) => onChangeVolume(parseFloat(e.target.value))}
+                    className="w-full max-w-xs accent-[#D4AF37] cursor-pointer"
+                  />
+                  <span className="text-xs font-mono tabular-nums text-[#E5C158] w-9 text-right">
+                    {snapshot.audioMuted
+                      ? '0%'
+                      : `${Math.round(snapshot.audioVolume * 100)}%`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between sm:justify-end gap-2 text-xs text-[#CBB692] shrink-0">
+                  <span>Adapter:</span>
+                  <span className="px-2 py-0.5 rounded bg-[#140B06] border border-[#D4AF37]/40 font-mono text-[11px] text-[#FCEBBE]">
+                    {snapshot.platformDiagnostics.sdkDetected
+                      ? `YouTube Playables (${snapshot.platformDiagnostics.sdkVersion})`
+                      : 'Standalone Dev Adapter'}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-2 text-xs text-[#CBB692] shrink-0">
-                <span>Runtime:</span>
-                <span className="font-mono text-[#FCEBBE]">
-                  {snapshot.platformMode === 'youtube-playables'
-                    ? 'YouTube Playables SDK'
-                    : 'Standalone Browser'}
-                </span>
+
+              {/* Phase 5: YouTube Playables Lifecycle & Cloud Save Test Suite */}
+              <div className="pt-2.5 border-t border-[#D4AF37]/20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-[#D7C39D]">
+                  <span className="font-bold text-[#E5C158] uppercase tracking-wider">
+                    YT Playables Suite:
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#140B06] border border-[#D4AF37]/30">
+                    firstFrame:{' '}
+                    {snapshot.platformDiagnostics.firstFrameReadyCalled
+                      ? '✓'
+                      : '…'}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#140B06] border border-[#D4AF37]/30">
+                    gameReady:{' '}
+                    {snapshot.platformDiagnostics.gameReadyCalled ? '✓' : '…'}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#140B06] border border-[#D4AF37]/30">
+                    Host Audio:{' '}
+                    {snapshot.platformDiagnostics.hostAudioEnabled
+                      ? 'ON'
+                      : 'MUTED'}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#140B06] border border-[#D4AF37]/30">
+                    Save: {snapshot.platformDiagnostics.lastSaveBytes} B / 3 MiB
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onSimulatePlatformPauseResume}
+                    className="mahogany-button-secondary px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                  >
+                    {snapshot.platformDiagnostics.hostPaused
+                      ? 'Simulate Host Resume'
+                      : 'Simulate Host Pause'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onSimulatePlatformAudioToggle}
+                    className="mahogany-button-secondary px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                  >
+                    Simulate Host Audio Toggle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onRunPlatformCloudSaveTest}
+                    className="brass-button-primary px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer"
+                  >
+                    Verify Cloud Save
+                  </button>
+                </div>
               </div>
+
+              {snapshot.platformDiagnostics.lastTestEvent && (
+                <div className="text-[11px] font-mono text-[#4ADE80] bg-[#13261B]/90 border border-[#4ADE80]/40 rounded px-2.5 py-1">
+                  {snapshot.platformDiagnostics.lastTestEvent}
+                </div>
+              )}
             </div>
           )}
         </div>

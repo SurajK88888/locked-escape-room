@@ -10,6 +10,9 @@ interface PauseModalProps {
   onReturnToTitle: () => void;
   onToggleMute: () => void;
   onChangeVolume: (vol: number) => void;
+  onSimulatePlatformPauseResume: () => void;
+  onSimulatePlatformAudioToggle: () => void;
+  onRunPlatformCloudSaveTest: () => void;
 }
 
 export const PauseModal: React.FC<PauseModalProps> = ({
@@ -19,8 +22,12 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onReturnToTitle,
   onToggleMute,
   onChangeVolume,
+  onSimulatePlatformPauseResume,
+  onSimulatePlatformAudioToggle,
+  onRunPlatformCloudSaveTest,
 }) => {
   const [confirmingRestart, setConfirmingRestart] = useState(false);
+  const [showPlatformSuite, setShowPlatformSuite] = useState(false);
 
   if (snapshot.phase !== 'paused') return null;
 
@@ -36,7 +43,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           />
         </div>
 
-        {/* Sound Controls */}
+        {/* Sound & Platform Settings */}
         <div className="p-4 rounded-lg mahogany-recessed mb-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold text-[#FCEBBE]">
@@ -69,6 +76,76 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             onChange={(e) => onChangeVolume(parseFloat(e.target.value))}
             className="w-full accent-[#D4AF37] cursor-pointer"
           />
+
+          <div className="mt-3 pt-3 border-t border-[#D4AF37]/20 flex items-center justify-between text-xs">
+            <span className="text-[#CBB692] font-mono text-[11px]">
+              {snapshot.platformDiagnostics.sdkDetected
+                ? `YT Playables (${snapshot.platformDiagnostics.sdkVersion})`
+                : 'Standalone Dev Adapter'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPlatformSuite((prev) => !prev)}
+              className="text-[11px] font-semibold text-[#E5C158] hover:underline cursor-pointer"
+            >
+              {showPlatformSuite ? 'Hide Platform Suite' : 'YT Test Suite'}
+            </button>
+          </div>
+
+          {showPlatformSuite && (
+            <div className="mt-2.5 pt-2.5 border-t border-[#D4AF37]/20 flex flex-col gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono tabular-nums text-[#D7C39D]">
+                <span>
+                  Ready:{' '}
+                  {snapshot.platformDiagnostics.firstFrameReadyCalled &&
+                  snapshot.platformDiagnostics.gameReadyCalled
+                    ? '✓'
+                    : '…'}
+                </span>
+                <span>
+                  Host Audio:{' '}
+                  {snapshot.platformDiagnostics.hostAudioEnabled
+                    ? 'ON'
+                    : 'MUTED'}
+                </span>
+                <span>
+                  Save: {snapshot.platformDiagnostics.lastSaveBytes} B / 3 MiB
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onSimulatePlatformPauseResume}
+                  className="mahogany-button-secondary px-2 py-1.5 rounded text-[10px] font-semibold cursor-pointer"
+                >
+                  {snapshot.platformDiagnostics.hostPaused
+                    ? 'Host Resume'
+                    : 'Host Pause'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onSimulatePlatformAudioToggle}
+                  className="mahogany-button-secondary px-2 py-1.5 rounded text-[10px] font-semibold cursor-pointer"
+                >
+                  Host Audio
+                </button>
+                <button
+                  type="button"
+                  onClick={onRunPlatformCloudSaveTest}
+                  className="brass-button-primary px-2 py-1.5 rounded text-[10px] font-bold cursor-pointer"
+                >
+                  Cloud Save
+                </button>
+              </div>
+
+              {snapshot.platformDiagnostics.lastTestEvent && (
+                <div className="text-[10px] font-mono text-[#4ADE80] bg-[#13261B]/90 border border-[#4ADE80]/40 rounded px-2 py-1">
+                  {snapshot.platformDiagnostics.lastTestEvent}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Actions */}

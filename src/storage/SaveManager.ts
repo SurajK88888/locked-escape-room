@@ -1,5 +1,9 @@
 import { BookshelfSymbolId, PuzzleId, SaveDataV1 } from '../core/types';
-import { YouTubePlayablesAdapter } from '../platform/YouTubePlayablesAdapter';
+import {
+  getUtf8ByteLength,
+  YOUTUBE_PLAYABLES_MAX_SAVE_BYTES,
+  YouTubePlayablesAdapter,
+} from '../platform/YouTubePlayablesAdapter';
 
 const LOCAL_STORAGE_KEY = 'locked_escape_room_save_v1';
 const BEST_TIME_STORAGE_KEY = 'locked_escape_room_best_time_v1';
@@ -135,7 +139,9 @@ export class SaveManager {
       lastSavedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(payload);
-    if (serialized.length > 512 * 1024) return;
+    if (getUtf8ByteLength(serialized) > YOUTUBE_PLAYABLES_MAX_SAVE_BYTES) {
+      return;
+    }
 
     try {
       window.localStorage.setItem(LOCAL_STORAGE_KEY, serialized);

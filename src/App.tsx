@@ -57,6 +57,15 @@ export default function App() {
             onContinueGame={() => gm.continueSavedGame()}
             onToggleMute={() => gm.toggleMute()}
             onChangeVolume={(v) => gm.setVolume(v)}
+            onSimulatePlatformPauseResume={() =>
+              gm.simulatePlatformPauseResume()
+            }
+            onSimulatePlatformAudioToggle={() =>
+              gm.simulatePlatformAudioToggle()
+            }
+            onRunPlatformCloudSaveTest={() =>
+              void gm.runPlatformCloudSaveTest()
+            }
           />
 
           <GameplayHUD
@@ -101,6 +110,15 @@ export default function App() {
             onReturnToTitle={() => gm.setPhase('title')}
             onToggleMute={() => gm.toggleMute()}
             onChangeVolume={(v) => gm.setVolume(v)}
+            onSimulatePlatformPauseResume={() =>
+              gm.simulatePlatformPauseResume()
+            }
+            onSimulatePlatformAudioToggle={() =>
+              gm.simulatePlatformAudioToggle()
+            }
+            onRunPlatformCloudSaveTest={() =>
+              void gm.runPlatformCloudSaveTest()
+            }
           />
 
           <VictoryModal

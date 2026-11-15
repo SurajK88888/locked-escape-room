@@ -69,6 +69,18 @@ export class GameManager {
     statusMessage: null,
     puzzleFeedback: null,
     platformMode: 'standalone-dev',
+    platformDiagnostics: {
+      sdkDetected: false,
+      sdkVersion: 'standalone-dev-mock-v1',
+      firstFrameReadyCalled: false,
+      gameReadyCalled: false,
+      hostAudioEnabled: true,
+      hostPaused: false,
+      lastSaveBytes: 0,
+      maxSaveBytes: 3 * 1024 * 1024,
+      lastCloudSyncStatus: 'idle',
+      lastTestEvent: null,
+    },
     isSoftwareGl: false,
   };
 
@@ -92,10 +104,18 @@ export class GameManager {
       onAudioChange: (enabled: boolean) => {
         this.audioManager.setPlatformMuted(!enabled);
       },
+      onDiagnosticsChange: (diagnostics) => {
+        this.state = {
+          ...this.state,
+          platformDiagnostics: diagnostics,
+        };
+        this.emit();
+      },
     });
 
     this.saveManager = new SaveManager(this.platformAdapter);
     this.state.platformMode = this.platformAdapter.getPlatformMode();
+    this.state.platformDiagnostics = this.platformAdapter.getDiagnostics();
     this.state.bestTimeSeconds = this.saveManager.loadBestTimeSync();
 
     const existingSave = this.saveManager.loadLocalSync();
@@ -826,6 +846,11 @@ export class GameManager {
     );
 
     const nextBest = this.saveManager.recordBestTime(this.state.elapsedSeconds);
+    const completionScore = Math.max(
+      100,
+      10000 - this.state.elapsedSeconds * 10 - this.state.hintsUsedCount * 250,
+    );
+    void this.platformAdapter.sendCompletionScore(completionScore);
 
     this.updateState({
       exitDoorUnlocked: true,
@@ -872,6 +897,9 @@ export class GameManager {
 
   public selectHintLevel(level: 1 | 2 | 3): void {
     this.audioManager.playSelectSound();
+    if (level === 3) {
+      void this.platformAdapter.requestOptionalHintHook();
+    }
     const activeHint = this.getActiveHint();
     const hintKey = `${activeHint.puzzleId}_L${level}`;
     const unlockedSet = new Set(this.state.unlockedHintKeys);
@@ -955,6 +983,57 @@ export class GameManager {
 
   public toggleHudCollapsed(): void {
     this.updateState({ hudCollapsed: !this.state.hudCollapsed });
+  }
+
+  // ============================================================================
+  // PHASE 5 — YOUTUBE PLAYABLES PLATFORM TEST SUITE ACTIONS
+  // ============================================================================
+
+  public simulatePlatformPauseResume(): void {
+    this.audioManager.playSelectSound();
+    if (this.state.platformDiagnostics.hostPaused) {
+      this.platformAdapter.simulateHostResume();
+    } else {
+      this.platformAdapter.simulateHostPauseResumeCycle();
+    }
+  }
+
+  public simulatePlatformAudioToggle(): void {
+    const enabled = this.platformAdapter.simulateHostAudioToggle();
+    if (enabled) {
+      this.audioManager.playSelectSound();
+    }
+  }
+
+  public async runPlatformCloudSaveTest(): Promise<void> {
+    this.audioManager.playSelectSound();
+    const samplePayload: SaveDataV1 = {
+      schemaVersion: 1,
+      currentLevelId: this.state.levelId,
+      discoveredClueIds: this.state.discoveredClueIds,
+      inspectedObjectIds: this.state.inspectedObjectIds,
+      inventoryItemIds: this.state.inventoryItemIds,
+      collectedWorldItemIds: this.state.collectedWorldItemIds,
+      completedPuzzleIds: this.state.completedPuzzleIds,
+      drawerOpen: this.state.drawerOpen,
+      cabinetUnlocked: this.state.cabinetUnlocked,
+      combinationWheels: this.state.combinationWheels,
+      combinationUnlocked: this.state.combinationUnlocked,
+      bookshelfSequence: this.state.bookshelfSequence,
+      bookshelfSolved: this.state.bookshelfSolved,
+      gearInserted: this.state.gearInserted,
+      mechanicalAngles: this.state.mechanicalAngles,
+      mechanicalSolved: this.state.mechanicalSolved,
+      exitDoorUnlocked: this.state.exitDoorUnlocked,
+      hintsUsedCount: this.state.hintsUsedCount,
+      unlockedHintKeys: this.state.unlockedHintKeys,
+      elapsedSeconds: this.state.elapsedSeconds,
+      bestTimeSeconds: this.state.bestTimeSeconds,
+      lastSavedAt: new Date().toISOString(),
+    };
+    await this.platformAdapter.runCloudSaveRoundtripTest(
+      JSON.stringify(samplePayload),
+    );
   }
 
   public getObjectMetadata(id: string | null): InteractiveObjectMetadata | null {

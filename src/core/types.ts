@@ -96,6 +96,19 @@ export interface SaveDataV1 {
   lastSavedAt: string;
 }
 
+export interface PlatformDiagnosticsSnapshot {
+  sdkDetected: boolean;
+  sdkVersion: string;
+  firstFrameReadyCalled: boolean;
+  gameReadyCalled: boolean;
+  hostAudioEnabled: boolean;
+  hostPaused: boolean;
+  lastSaveBytes: number;
+  maxSaveBytes: number;
+  lastCloudSyncStatus: 'idle' | 'synced' | 'simulated-cloud-synced' | 'error';
+  lastTestEvent: string | null;
+}
+
 export interface GameStateSnapshot {
   phase: GameLifecyclePhase;
   levelId: string;
@@ -129,5 +142,6 @@ export interface GameStateSnapshot {
   statusMessage: string | null;
   puzzleFeedback: FeedbackState | null;
   platformMode: 'youtube-playables' | 'standalone-dev';
+  platformDiagnostics: PlatformDiagnosticsSnapshot;
   isSoftwareGl: boolean;
 }

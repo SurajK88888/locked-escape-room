@@ -38,6 +38,17 @@ export class SceneManager {
   private targetExitDoorAngle = 0;
   private activeBookshelfSequence: BookshelfSymbolId[] = [];
   private isBookshelfSolved = false;
+  private isExitDoorUnlocked = false;
+  private victoryEffectIntensity = 0;
+  private victoryElapsedTime = 0;
+  private victoryEffectGroup = new THREE.Group();
+  private victoryDoorLight: THREE.PointLight | null = null;
+  private victoryDustPoints: THREE.Points | null = null;
+  private victoryDustMaterial: THREE.PointsMaterial | null = null;
+  private victoryDustBasePositions: Float32Array | null = null;
+  private victoryDustPhases: Float32Array | null = null;
+  private victoryLightRayMaterials: THREE.MeshBasicMaterial[] = [];
+  private victoryGeneratedTextures: THREE.Texture[] = [];
 
   private onFirstFrameRendered?: () => void;
   private hasRenderedFirstFrame = false;
@@ -101,6 +112,7 @@ export class SceneManager {
     );
     this.roomRefs = builder.build();
     this.scene.add(this.roomRefs.rootGroup);
+    this.setupVictoryDoorwayEffects();
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.cameraManager.camera);
@@ -196,8 +208,132 @@ export class SceneManager {
   }
 
   public setExitDoorUnlocked(unlocked: boolean): void {
+    this.isExitDoorUnlocked = unlocked;
     this.roomRefs.insertedExitKeyGroup.visible = unlocked;
     this.targetExitDoorAngle = unlocked ? -Math.PI * 0.48 : 0;
+    if (unlocked) {
+      this.victoryEffectGroup.visible = true;
+    } else {
+      this.victoryEffectIntensity = 0;
+      this.victoryEffectGroup.visible = false;
+    }
+  }
+
+  private setupVictoryDoorwayEffects(): void {
+    this.victoryEffectGroup.position.set(-3.2, 0, 1.35);
+    this.victoryEffectGroup.visible = false;
+    this.scene.add(this.victoryEffectGroup);
+
+    // 1. Warm Golden Doorway Threshold Light
+    this.victoryDoorLight = new THREE.PointLight(0xffe7a8, 0, 6.5, 1.35);
+    this.victoryDoorLight.position.set(0.35, 1.45, 0);
+    this.victoryEffectGroup.add(this.victoryDoorLight);
+
+    // 2. Volumetric Light Shafts (God-rays streaming into the room)
+    const rayCanvas = document.createElement('canvas');
+    rayCanvas.width = 128;
+    rayCanvas.height = 256;
+    const rCtx = rayCanvas.getContext('2d');
+    if (rCtx) {
+      const grad = rCtx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, 'rgba(255, 244, 200, 0.55)');
+      grad.addColorStop(0.45, 'rgba(245, 212, 132, 0.24)');
+      grad.addColorStop(1, 'rgba(212, 175, 55, 0)');
+      rCtx.fillStyle = grad;
+      rCtx.fillRect(0, 0, 128, 256);
+
+      // Soft horizontal vignette so beam edges feather smoothly
+      rCtx.globalCompositeOperation = 'destination-in';
+      const hGrad = rCtx.createLinearGradient(0, 0, 128, 0);
+      hGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      hGrad.addColorStop(0.25, 'rgba(0, 0, 0, 1)');
+      hGrad.addColorStop(0.75, 'rgba(0, 0, 0, 1)');
+      hGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      rCtx.fillStyle = hGrad;
+      rCtx.fillRect(0, 0, 128, 256);
+    }
+    const rayTex = new THREE.CanvasTexture(rayCanvas);
+    rayTex.colorSpace = THREE.SRGBColorSpace;
+    this.victoryGeneratedTextures.push(rayTex);
+
+    const beamConfigs = [
+      { y: 1.32, z: -0.18, rotZ: -0.58, rotY: 0.08, width: 0.95, len: 2.85 },
+      { y: 1.22, z: 0.06, rotZ: -0.64, rotY: 0.0, width: 1.05, len: 3.1 },
+      { y: 1.12, z: 0.24, rotZ: -0.7, rotY: -0.08, width: 0.85, len: 2.65 },
+    ];
+
+    beamConfigs.forEach((cfg) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: rayTex,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.victoryLightRayMaterials.push(mat);
+
+      const geo = new THREE.PlaneGeometry(cfg.width, cfg.len);
+      const beamMesh = new THREE.Mesh(geo, mat);
+      beamMesh.position.set(1.05, cfg.y, cfg.z);
+      beamMesh.rotation.set(0, Math.PI / 2 + cfg.rotY, cfg.rotZ);
+      this.victoryEffectGroup.add(beamMesh);
+    });
+
+    // 3. Floating Golden Dust Motes inside the Light Shafts
+    const moteCanvas = document.createElement('canvas');
+    moteCanvas.width = 64;
+    moteCanvas.height = 64;
+    const mCtx = moteCanvas.getContext('2d');
+    if (mCtx) {
+      const rad = mCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      rad.addColorStop(0, 'rgba(255, 250, 224, 1)');
+      rad.addColorStop(0.4, 'rgba(245, 212, 128, 0.65)');
+      rad.addColorStop(1, 'rgba(212, 175, 55, 0)');
+      mCtx.fillStyle = rad;
+      mCtx.fillRect(0, 0, 64, 64);
+    }
+    const moteTex = new THREE.CanvasTexture(moteCanvas);
+    moteTex.colorSpace = THREE.SRGBColorSpace;
+    this.victoryGeneratedTextures.push(moteTex);
+
+    const moteCount = 85;
+    const positions = new Float32Array(moteCount * 3);
+    const basePositions = new Float32Array(moteCount * 3);
+    const phases = new Float32Array(moteCount);
+
+    for (let i = 0; i < moteCount; i++) {
+      // Distributed from doorway (x: 0.05..2.5) across the sunlit volume
+      const bx = 0.05 + Math.random() * 2.45;
+      const by = 0.18 + Math.random() * 2.15;
+      const bz = (Math.random() - 0.5) * 1.35;
+      positions[i * 3] = bx;
+      positions[i * 3 + 1] = by;
+      positions[i * 3 + 2] = bz;
+      basePositions[i * 3] = bx;
+      basePositions[i * 3 + 1] = by;
+      basePositions[i * 3 + 2] = bz;
+      phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    this.victoryDustBasePositions = basePositions;
+    this.victoryDustPhases = phases;
+
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    this.victoryDustMaterial = new THREE.PointsMaterial({
+      map: moteTex,
+      size: 0.065,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      color: 0xffe9a6,
+    });
+
+    this.victoryDustPoints = new THREE.Points(dustGeo, this.victoryDustMaterial);
+    this.victoryEffectGroup.add(this.victoryDustPoints);
   }
 
   public syncCollectibleVisibility(
@@ -390,6 +526,55 @@ export class SceneManager {
       5,
       delta,
     );
+
+    if (this.isExitDoorUnlocked) {
+      this.victoryElapsedTime += delta;
+      this.victoryEffectIntensity = THREE.MathUtils.damp(
+        this.victoryEffectIntensity,
+        1,
+        3.2,
+        delta,
+      );
+
+      if (this.victoryDoorLight) {
+        this.victoryDoorLight.intensity = 2.35 * this.victoryEffectIntensity;
+      }
+
+      this.victoryLightRayMaterials.forEach((mat, idx) => {
+        const pulse =
+          0.88 + 0.12 * Math.sin(this.victoryElapsedTime * 1.6 + idx * 1.1);
+        mat.opacity = 0.34 * this.victoryEffectIntensity * pulse;
+      });
+
+      if (
+        this.victoryDustPoints &&
+        this.victoryDustMaterial &&
+        this.victoryDustBasePositions &&
+        this.victoryDustPhases
+      ) {
+        this.victoryDustMaterial.opacity = 0.85 * this.victoryEffectIntensity;
+        const posAttr = this.victoryDustPoints.geometry.getAttribute(
+          'position',
+        ) as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        const count = this.victoryDustPhases.length;
+        const t = this.victoryElapsedTime;
+
+        for (let i = 0; i < count; i++) {
+          const phase = this.victoryDustPhases[i];
+          const bx = this.victoryDustBasePositions[i * 3];
+          const by = this.victoryDustBasePositions[i * 3 + 1];
+          const bz = this.victoryDustBasePositions[i * 3 + 2];
+
+          // Gentle upward & inward drift through the doorway sunbeams
+          arr[i * 3] = bx + Math.sin(t * 0.7 + phase) * 0.09;
+          arr[i * 3 + 1] =
+            0.15 + ((by + t * 0.11 + phase * 0.2) % 2.15);
+          arr[i * 3 + 2] = bz + Math.cos(t * 0.55 + phase * 1.3) * 0.08;
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
   }
 
   public dispose(): void {
@@ -409,6 +594,11 @@ export class SceneManager {
         }
       }
     });
+
+    this.victoryDustPoints?.geometry.dispose();
+    this.victoryDustMaterial?.dispose();
+    this.victoryLightRayMaterials.forEach((m) => m.dispose());
+    this.victoryGeneratedTextures.forEach((t) => t.dispose());
 
     this.materialLibrary.dispose();
     this.envTexture?.dispose();
